@@ -90,11 +90,10 @@ function findPreviousPerformance(
     for (const ex of record.exercises) {
       if (ex.exerciseId !== exerciseId) continue;
       const doneSets = ex.sets.filter((s) => s.done);
-      const candidateSets = doneSets.length > 0 ? doneSets : ex.sets;
-      if (candidateSets.length === 0) continue;
+      if (doneSets.length === 0) continue;
 
-      let sessionBestSet = candidateSets[0];
-      for (const s of candidateSets) {
+      let sessionBestSet = doneSets[0];
+      for (const s of doneSets) {
         if (
           s.weightKg > sessionBestSet.weightKg ||
           (s.weightKg === sessionBestSet.weightKg &&
@@ -102,7 +101,7 @@ function findPreviousPerformance(
         ) {
           sessionBestSet = s;
         }
-        if (s.done && s.weightKg > bestWeightKg) {
+        if (s.weightKg > bestWeightKg) {
           bestWeightKg = s.weightKg;
         }
       }
@@ -287,13 +286,17 @@ export function WorkoutRunner({
     setItems((prev) =>
       prev.map((item) => {
         if (item.slotIndex !== slotIndex) return item;
+        const nextWeight = prevPerf?.lastWeightKg ?? 0;
+        const nextReps =
+          prevPerf?.lastReps ?? parseInitialReps(item.targetReps);
         return {
           ...item,
           exerciseId: nextExerciseId,
           sets: item.sets.map((s) => ({
             ...s,
-            weightKg: prevPerf?.lastWeightKg ?? s.weightKg,
-            reps: prevPerf?.lastReps ?? s.reps,
+            weightKg: nextWeight,
+            reps: nextReps,
+            done: false,
           })),
         };
       }),

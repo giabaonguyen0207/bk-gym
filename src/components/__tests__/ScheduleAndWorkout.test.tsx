@@ -476,4 +476,155 @@ describe('WorkoutRunner', () => {
       within(firstCard).getByText(/Kỷ lục mới \(PR\)/i),
     ).toBeInTheDocument();
   });
+
+  it('resets done state and resets weight/reps (or loads target prevPerf) when swapping an exercise after ticking sets', async () => {
+    const user = userEvent.setup();
+    const state = createInitialState('2026-12-21');
+    state.workoutHistory = [
+      {
+        id: 'prev-leg-press',
+        date: '2026-12-18',
+        templateId: 'fb_compact_b',
+        title: 'Full Body Rút Gọn B',
+        durationMinutes: 40,
+        totalVolumeKg: 960,
+        completedAt: '2026-12-18T18:00:00.000Z',
+        exercises: [
+          {
+            exerciseId: 'leg_press',
+            exerciseName: 'Đạp đùi máy',
+            sets: [{ setNumber: 1, weightKg: 80, reps: 12, done: true }],
+          },
+        ],
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    const onFinish = vi.fn();
+    renderWorkoutRunner({ templateId: 'fb_a', onFinish });
+
+    let firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const weightInputs = within(firstCard).getAllByLabelText(/Mức tạ \(kg\)/i);
+    const repInputs = within(firstCard).getAllByLabelText(/Số rep/i);
+    const tickButtons = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    });
+
+    await user.clear(weightInputs[0]);
+    await user.type(weightInputs[0], '65');
+    await user.clear(repInputs[0]);
+    await user.type(repInputs[0], '12');
+    await user.click(tickButtons[0]);
+    expect(tickButtons[0]).toHaveAttribute('aria-pressed', 'true');
+
+    // Swap to Goblet Squat (no prior history) -> resets done: false, weightKg: 0, reps: 8 (from '8–12')
+    await user.click(
+      within(firstCard).getByRole('button', { name: /Đổi bài tập/i }),
+    );
+    await user.click(
+      within(firstCard).getByRole('button', {
+        name: /Goblet Squat tạ đơn \(Goblet Squat\)/i,
+      }),
+    );
+
+    firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const swappedWeightInputs =
+      within(firstCard).getAllByLabelText(/Mức tạ \(kg\)/i);
+    const swappedRepInputs = within(firstCard).getAllByLabelText(/Số rep/i);
+    const swappedTickButtons = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    });
+
+    expect(swappedWeightInputs[0]).toHaveValue(0);
+    expect(swappedRepInputs[0]).toHaveValue(8);
+    expect(swappedTickButtons[0]).toHaveAttribute('aria-pressed', 'false');
+
+    // Now swap to Leg Press (has prior history: 80 kg x 12) -> pre-fills 80 kg x 12 and stays unticked
+    await user.click(
+      within(firstCard).getByRole('button', { name: /Đổi bài tập/i }),
+    );
+    await user.click(
+      within(firstCard).getByRole('button', {
+        name: /Đạp đùi máy \(Leg Press\)/i,
+      }),
+    );
+
+    firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    expect(
+      within(firstCard).getAllByLabelText(/Mức tạ \(kg\)/i)[0],
+    ).toHaveValue(80);
+    expect(within(firstCard).getAllByLabelText(/Số rep/i)[0]).toHaveValue(12);
+    expect(
+      within(firstCard).getAllByRole('button', { name: /Hoàn thành set/i })[0],
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    // Finishing without re-ticking yields totalVolumeKg === 0
+    await user.click(
+      screen.getByRole('button', { name: /Hoàn thành buổi tập/i }),
+    );
+    expect(onFinish).toHaveBeenCalledWith(
+      expect.objectContaining({ totalVolumeKg: 0 }),
+    );
+  });
+
+  it('ignores undone sets in workoutHistory so an undone 100 kg set does not pre-fill 100 kg or block a real 60 kg PR', async () => {
+    const user = userEvent.setup();
+    const state = createInitialState('2026-12-21');
+    state.workoutHistory = [
+      {
+        id: 'older-done-session',
+        date: '2026-12-16',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 45,
+        totalVolumeKg: 500,
+        completedAt: '2026-12-16T18:00:00.000Z',
+        exercises: [
+          {
+            exerciseId: 'barbell_squat',
+            exerciseName: 'Squat tạ đòn',
+            sets: [{ setNumber: 1, weightKg: 50, reps: 10, done: true }],
+          },
+        ],
+      },
+      {
+        id: 'newer-undone-session',
+        date: '2026-12-19',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 40,
+        totalVolumeKg: 0,
+        completedAt: '2026-12-19T18:00:00.000Z',
+        exercises: [
+          {
+            exerciseId: 'barbell_squat',
+            exerciseName: 'Squat tạ đòn',
+            sets: [{ setNumber: 1, weightKg: 100, reps: 10, done: false }],
+          },
+        ],
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    renderWorkoutRunner({ templateId: 'fb_a' });
+
+    const firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const weightInputs = within(firstCard).getAllByLabelText(/Mức tạ \(kg\)/i);
+
+    // Should pre-fill from older completed set (50 kg), NOT the undone 100 kg set
+    expect(weightInputs[0]).toHaveValue(50);
+    expect(within(firstCard).queryByText(/100 kg/i)).not.toBeInTheDocument();
+
+    // Lifting 60 kg beats completed best of 50 kg -> triggers PR badge
+    const tickButtons = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    });
+    await user.clear(weightInputs[0]);
+    await user.type(weightInputs[0], '60');
+    await user.click(tickButtons[0]);
+
+    expect(
+      within(firstCard).getByText(/Kỷ lục mới \(PR\)/i),
+    ).toBeInTheDocument();
+  });
 });
