@@ -1,0 +1,405 @@
+import { act, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppStateProvider, useAppState } from '../../context/AppStateContext';
+import {
+  SCHEMA_VERSION,
+  STORAGE_KEY,
+  type AppState,
+  type FoodItem,
+  type NutritionLogEntry,
+  type UserProfile,
+  type WorkoutRecord,
+} from '../../types/domain';
+import {
+  createInitialState,
+  exportBackupJson,
+  loadState,
+  saveState,
+  syncLatestWeightToProfile,
+  validateAndParseBackup,
+} from '../storage';
+
+function makeMemoryStorage(initial: Record<string, string> = {}): Storage {
+  const store = new Map<string, string>(Object.entries(initial));
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.get(key) ?? null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, value);
+    },
+  };
+}
+
+function makeNutritionEntry(id: string, calories = 300): NutritionLogEntry {
+  return {
+    id,
+    foodId: 'com_trang',
+    name: 'Cơm trắng',
+    servingLabel: '1 chén',
+    slot: 'lunch',
+    context: 'home',
+    multiplier: 1,
+    calories,
+    proteinG: 20,
+    carbsG: 40,
+    fatG: 5,
+    loggedAt: '2026-12-26T12:00:00.000Z',
+  };
+}
+
+function makeWorkout(id: string, date = '2026-12-26'): WorkoutRecord {
+  return {
+    id,
+    date,
+    templateId: 'fb_a',
+    title: 'Full Body A',
+    durationMinutes: 50,
+    totalVolumeKg: 2400,
+    exercises: [],
+    completedAt: `${date}T18:00:00.000Z`,
+  };
+}
+
+describe('storage', () => {
+  it('creates initial state seeded with student defaults and current week Monday snapshot', () => {
+    const state = createInitialState('2026-12-26');
+
+    expect(state.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(state.schemaVersion).toBe(1);
+    expect(state.profile.birthYear).toBe(2007);
+    expect(state.profile.heightCm).toBe(164);
+    expect(state.profile.startWeightKg).toBe(55);
+    expect(state.profile.currentWeightKg).toBe(55);
+    expect(state.profile.targetWeightKg).toBe(63);
+    expect(state.profile.startDate).toBe('2026-12-26');
+    expect(state.profile.defaultDayMode).toBe('home_and_out');
+    expect(state.profile.goalMode).toBe('lean_bulk');
+
+    expect(state.schedule.currentPhase).toBe(1);
+    expect(state.schedule.sessionsPerWeek).toBe(3);
+    expect(state.schedule.defaultStartTime).toBe('17:00');
+    expect(state.schedule.defaultEndTime).toBe('18:00');
+    expect(state.schedule.abAnchorWeekMonday).toBe('2026-12-21');
+    expect(state.schedule.weeklyTargetsByWeek).toEqual({
+      '2026-12-21': 3,
+    });
+    expect(state.schedule.weeklySlots).toHaveLength(3);
+    expect(state.uiPreferences.theme).toBe('dark');
+  });
+
+  it('round-trips state via saveState and loadState using bk_gym_companion_v1', () => {
+    const memoryStorage = makeMemoryStorage();
+    const initial = createInitialState('2026-12-26');
+    initial.profile.currentWeightKg = 57.5;
+    initial.workoutHistory.push(makeWorkout('w_1'));
+
+    const saved = saveState(initial, memoryStorage);
+    expect(saved).toBe(true);
+    expect(memoryStorage.getItem(STORAGE_KEY)).not.toBeNull();
+    expect(STORAGE_KEY).toBe('bk_gym_companion_v1');
+
+    const loaded = loadState(memoryStorage, '2026-12-26');
+    expect(loaded.recoveredFromError).toBe(false);
+    expect(loaded.state).toEqual(initial);
+  });
+
+  it('returns clean initial state with recoveredFromError=false when storage is empty', () => {
+    const memoryStorage = makeMemoryStorage();
+    const loaded = loadState(memoryStorage, '2026-12-26');
+
+    expect(loaded.recoveredFromError).toBe(false);
+    expect(loaded.state).toEqual(createInitialState('2026-12-26'));
+  });
+
+  it('recovers gracefully without throwing when localStorage contains corrupt JSON or invalid schema', () => {
+    const corruptStorage = makeMemoryStorage({
+      [STORAGE_KEY]: '{not valid json!!!',
+    });
+    const recovered = loadState(corruptStorage, '2026-12-26');
+    expect(recovered.recoveredFromError).toBe(true);
+    expect(recovered.state).toEqual(createInitialState('2026-12-26'));
+
+    const wrongVersionStorage = makeMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        ...createInitialState('2026-12-26'),
+        schemaVersion: 99,
+      }),
+    });
+    const recoveredVersion = loadState(wrongVersionStorage, '2026-12-26');
+    expect(recoveredVersion.recoveredFromError).toBe(true);
+    expect(recoveredVersion.state).toEqual(createInitialState('2026-12-26'));
+  });
+
+  it('validates exported backups and rejects malformed JSON, wrong schemaVersion, or missing required keys', () => {
+    const state = createInitialState('2026-12-26');
+    state.weightLogs.push({ date: '2026-12-26', weightKg: 55.4 });
+    const json = exportBackupJson(state);
+
+    const valid = validateAndParseBackup(json);
+    expect(valid.ok).toBe(true);
+    if (valid.ok) {
+      expect(valid.state).toEqual(state);
+    }
+
+    expect(validateAndParseBackup('{broken')).toMatchObject({ ok: false });
+
+    const wrongVersion = validateAndParseBackup(
+      JSON.stringify({ ...state, schemaVersion: 99 }),
+    );
+    expect(wrongVersion.ok).toBe(false);
+
+    const missingProfile = { ...state } as Partial<AppState>;
+    delete missingProfile.profile;
+    expect(validateAndParseBackup(JSON.stringify(missingProfile)).ok).toBe(
+      false,
+    );
+
+    const missingSchedule = { ...state } as Partial<AppState>;
+    delete missingSchedule.schedule;
+    expect(validateAndParseBackup(JSON.stringify(missingSchedule)).ok).toBe(
+      false,
+    );
+
+    const missingWorkouts = { ...state } as Partial<AppState>;
+    delete missingWorkouts.workoutHistory;
+    expect(validateAndParseBackup(JSON.stringify(missingWorkouts)).ok).toBe(
+      false,
+    );
+
+    const wrongFieldType = {
+      ...state,
+      profile: { ...state.profile, birthYear: '2007' },
+    };
+    expect(validateAndParseBackup(JSON.stringify(wrongFieldType)).ok).toBe(
+      false,
+    );
+  });
+
+  it('syncs latest weight by date (not array tail) and falls back to startWeightKg when empty', () => {
+    const baseProfile: UserProfile = createInitialState('2026-12-26').profile;
+
+    const syncedLatest = syncLatestWeightToProfile(baseProfile, [
+      { date: '2026-12-20', weightKg: 55.2 },
+      { date: '2026-12-28', weightKg: 56.4 },
+      { date: '2026-12-24', weightKg: 55.8 },
+    ]);
+    expect(syncedLatest.currentWeightKg).toBe(56.4);
+
+    const syncedEmpty = syncLatestWeightToProfile(syncedLatest, []);
+    expect(syncedEmpty.currentWeightKg).toBe(baseProfile.startWeightKg);
+  });
+});
+
+describe('AppStateContext', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.classList.remove('dark');
+  });
+
+  it('provides state, derived macroTargets/activeSessionsPerWeek, persists changes, and syncs dark class', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 26, 10, 0, 0));
+
+    let latestCtx!: ReturnType<typeof useAppState>;
+
+    function Probe() {
+      const ctx = useAppState();
+      latestCtx = ctx;
+      return createElement(
+        'div',
+        null,
+        createElement('span', { 'data-testid': 'today' }, ctx.todayStr),
+        createElement(
+          'span',
+          { 'data-testid': 'cal' },
+          String(ctx.macroTargets.calories),
+        ),
+        createElement(
+          'span',
+          { 'data-testid': 'sessions' },
+          String(ctx.activeSessionsPerWeek),
+        ),
+        createElement(
+          'span',
+          { 'data-testid': 'recovered' },
+          String(ctx.recoveredFromError),
+        ),
+      );
+    }
+
+    render(createElement(AppStateProvider, null, createElement(Probe)));
+
+    expect(screen.getByTestId('today').textContent).toBe('2026-12-26');
+    expect(screen.getByTestId('cal').textContent).toBe('2480');
+    expect(screen.getByTestId('sessions').textContent).toBe('3');
+    expect(screen.getByTestId('recovered').textContent).toBe('false');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    // Nutrition & habits mutations
+    act(() => {
+      latestCtx.actions.addNutritionEntry(
+        '2026-12-26',
+        makeNutritionEntry('n1', 350),
+      );
+      latestCtx.actions.addNutritionEntries('2026-12-26', [
+        makeNutritionEntry('n2', 200),
+      ]);
+      latestCtx.actions.updateNutritionMultiplier('2026-12-26', 'n1', 1.5);
+      latestCtx.actions.adjustWater('2026-12-26', 250);
+      latestCtx.actions.setSleepHours('2026-12-26', 7.5);
+    });
+
+    expect(latestCtx.state.nutritionLogsByDate['2026-12-26']).toHaveLength(2);
+    expect(
+      latestCtx.state.nutritionLogsByDate['2026-12-26'][0].multiplier,
+    ).toBe(1.5);
+    expect(latestCtx.state.dailyHabitsByDate['2026-12-26']).toEqual({
+      waterMl: 250,
+      sleepHours: 7.5,
+    });
+
+    act(() => {
+      latestCtx.actions.removeNutritionEntry('2026-12-26', 'n2');
+    });
+    expect(latestCtx.state.nutritionLogsByDate['2026-12-26']).toHaveLength(1);
+
+    // Custom food & workout
+    const customFood: FoodItem = {
+      id: 'custom_1',
+      name: 'Ức gà nhà luộc',
+      servingLabel: '150 g',
+      role: 'protein',
+      context: 'home',
+      calories: 240,
+      proteinG: 45,
+      carbsG: 0,
+      fatG: 5,
+      muscleNote: 'Đạm nạc chất lượng cao',
+    };
+    act(() => {
+      latestCtx.actions.addCustomFood(customFood);
+      latestCtx.actions.recordWorkout(makeWorkout('w1', '2026-12-26'));
+    });
+    expect(latestCtx.state.customFoods).toHaveLength(1);
+    expect(latestCtx.state.customFoods[0].isCustom).toBe(true);
+    expect(latestCtx.state.workoutHistory).toHaveLength(1);
+
+    // Schedule, exam week, phase, deload
+    act(() => {
+      latestCtx.actions.setSessionsPerWeek(4);
+    });
+    expect(latestCtx.activeSessionsPerWeek).toBe(4);
+    expect(latestCtx.macroTargets.calories).toBe(2550);
+
+    act(() => {
+      latestCtx.actions.setExamWeekMode(true);
+    });
+    expect(latestCtx.activeSessionsPerWeek).toBe(2);
+
+    act(() => {
+      latestCtx.actions.setExamWeekMode(false);
+      latestCtx.actions.updateSlot('slot_1', {
+        startTime: '18:00',
+        endTime: '19:00',
+      });
+    });
+    expect(latestCtx.state.schedule.weeklySlots[0].startTime).toBe('18:00');
+
+    act(() => {
+      latestCtx.actions.applyTimeToAllSlots('19:00', '20:15');
+      latestCtx.actions.dismissPhasePrompt(2);
+      latestCtx.actions.setPhase(2, true);
+      latestCtx.actions.markDeloadCompleted();
+    });
+    expect(
+      latestCtx.state.schedule.weeklySlots.every((s) => s.startTime === '19:00'),
+    ).toBe(true);
+    expect(latestCtx.state.schedule.currentPhase).toBe(2);
+    expect(latestCtx.state.schedule.dismissedPhasePromptForPhase).toBeNull();
+    expect(latestCtx.state.schedule.sessionsPerWeek).toBe(4);
+    expect(latestCtx.state.schedule.lastDeloadWeekMonday).toBe('2026-12-21');
+
+    // Weight logs: add out-of-order, replace same date, delete, and verify profile weight sync
+    act(() => {
+      latestCtx.actions.addWeightLog('2026-12-24', 55.6);
+      latestCtx.actions.addWeightLog('2026-12-26', 56.2);
+      latestCtx.actions.addWeightLog('2026-12-22', 55.2);
+      latestCtx.actions.addWeightLog('2026-12-26', 56.5);
+    });
+    expect(latestCtx.state.weightLogs).toEqual([
+      { date: '2026-12-22', weightKg: 55.2 },
+      { date: '2026-12-24', weightKg: 55.6 },
+      { date: '2026-12-26', weightKg: 56.5 },
+    ]);
+    expect(latestCtx.state.profile.currentWeightKg).toBe(56.5);
+
+    act(() => {
+      latestCtx.actions.deleteWeightLog('2026-12-26');
+    });
+    expect(latestCtx.state.profile.currentWeightKg).toBe(55.6);
+
+    // Theme & notifications & profile
+    act(() => {
+      latestCtx.actions.setTheme('light');
+      latestCtx.actions.setBrowserNotifications(true);
+      latestCtx.actions.updateProfile({ waterTargetMl: 3000 });
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(latestCtx.state.uiPreferences.browserNotificationsEnabled).toBe(
+      true,
+    );
+    expect(latestCtx.state.profile.waterTargetMl).toBe(3000);
+
+    // Persisted in localStorage
+    const persisted = loadState(window.localStorage, '2026-12-26');
+    expect(persisted.recoveredFromError).toBe(false);
+    expect(persisted.state.profile.waterTargetMl).toBe(3000);
+
+    // importBackup and resetAllData
+    const imported = createInitialState('2026-12-26');
+    imported.profile.targetWeightKg = 65;
+    act(() => {
+      latestCtx.actions.importBackup(imported);
+    });
+    expect(latestCtx.state.profile.targetWeightKg).toBe(65);
+
+    act(() => {
+      latestCtx.actions.resetAllData();
+    });
+    expect(latestCtx.state.profile.targetWeightKg).toBe(63);
+    expect(latestCtx.state.weightLogs).toEqual([]);
+
+    vi.useRealTimers();
+  });
+
+  it('surfaces recoveredFromError=true when localStorage has corrupt JSON on mount', () => {
+    window.localStorage.setItem(STORAGE_KEY, '{corrupt');
+
+    function Probe() {
+      const { recoveredFromError } = useAppState();
+      return createElement(
+        'span',
+        { 'data-testid': 'flag' },
+        String(recoveredFromError),
+      );
+    }
+
+    render(createElement(AppStateProvider, null, createElement(Probe)));
+
+    expect(screen.getByTestId('flag').textContent).toBe('true');
+  });
+});
