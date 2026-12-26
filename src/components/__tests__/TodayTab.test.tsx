@@ -179,6 +179,47 @@ describe('TodayTab', () => {
       screen.queryByRole('button', { name: 'Chuyển ngay' }),
     ).not.toBeInTheDocument();
   });
+
+  it('omits 0 kcal clause on low_protein_high_cal, exposes water progressbar semantics, and sets min-w-[44px] on sleep buttons', () => {
+    const state = createInitialState('2026-12-21');
+    state.profile.waterTargetMl = 100; // clamped internally to 250
+    state.dailyHabitsByDate['2026-12-21'] = { waterMl: 250, sleepHours: 7 };
+    state.nutritionLogsByDate['2026-12-21'] = [
+      {
+        id: 'high-cal-low-pro',
+        foodId: null,
+        name: 'Bữa nhiều tinh bột',
+        servingLabel: '1 phần',
+        slot: 'lunch',
+        context: 'outside',
+        multiplier: 1,
+        calories: 2500,
+        proteinG: 40,
+        carbsG: 420,
+        fatG: 70,
+        loggedAt: '2026-12-21T12:00:00.000Z',
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    renderTodayTab();
+
+    expect(screen.getByText('Đủ calo nhưng thiếu đạm')).toBeInTheDocument();
+    expect(screen.queryByText(/0 kcal và/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Còn thiếu khoảng 65g đạm/i)).toBeInTheDocument();
+
+    const waterBar = screen.getByRole('progressbar', { name: 'Nước uống' });
+    expect(waterBar).toHaveAttribute('aria-valuemin', '0');
+    expect(waterBar).toHaveAttribute('aria-valuemax', '250');
+    expect(waterBar).toHaveAttribute('aria-valuenow', '250');
+    expect(waterBar.className).toContain('bg-emerald-500');
+
+    for (const label of ['6h', '7h', '8h']) {
+      expect(screen.getByRole('button', { name: label }).className).toContain(
+        'min-w-[44px]',
+      );
+    }
+  });
 });
 
 describe('Layout', () => {
@@ -200,6 +241,9 @@ describe('Layout', () => {
     expect(screen.getByText('Nội dung chính')).toBeInTheDocument();
     expect(screen.getByRole('main').className).toContain(
       'env(safe-area-inset-top',
+    );
+    expect(screen.getByRole('main').className).toContain(
+      'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]',
     );
     const desktopNav = screen.getByRole('navigation', {
       name: 'Điều hướng chính',
@@ -295,6 +339,51 @@ describe('audioChime', () => {
     expect(startMock).toHaveBeenCalledTimes(2);
     expect(stopMock).toHaveBeenCalledTimes(2);
   });
+
+  it('recreates closed AudioContext and resumes interrupted AudioContext on iOS Safari', async () => {
+    const resumeMock = vi.fn().mockResolvedValue(undefined);
+    let instanceCount = 0;
+    const instances: Array<{ state: string }> = [];
+    const FakeAudioContext = vi.fn(() => {
+      instanceCount += 1;
+      const ctx = {
+        state: instanceCount === 1 ? 'interrupted' : 'running',
+        currentTime: 0,
+        destination: {},
+        resume: resumeMock,
+        createOscillator: vi.fn(() => ({
+          type: 'sine',
+          frequency: { setValueAtTime: vi.fn() },
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+          onended: null,
+        })),
+        createGain: vi.fn(() => ({
+          gain: {
+            setValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn(),
+          },
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+        })),
+      };
+      instances.push(ctx);
+      return ctx;
+    });
+    window.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+
+    const mod = await import('../../lib/audioChime');
+    mod.unlockAudio();
+    expect(FakeAudioContext).toHaveBeenCalledTimes(1);
+    expect(resumeMock).toHaveBeenCalledTimes(1);
+
+    // Simulate iOS closing the AudioContext after backgrounding
+    instances[0].state = 'closed';
+    mod.unlockAudio();
+    expect(FakeAudioContext).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('useBrowserReminders', () => {
@@ -358,5 +447,36 @@ describe('useBrowserReminders', () => {
     });
     expect(notificationSpy).toHaveBeenCalledTimes(2);
     expect(notificationSpy.mock.calls[1][1]?.body).toContain('10 phút');
+  });
+
+  it('skips firing stale reminders when the device wakes after workout startTime', () => {
+    vi.useFakeTimers();
+    // Monday 2026-12-21 16:00 local time; workout starts at 17:00
+    vi.setSystemTime(new Date(2026, 11, 21, 16, 0, 0));
+
+    const notificationSpy = vi.fn();
+    class MockNotification {
+      static permission: NotificationPermission = 'granted';
+      static requestPermission = vi.fn().mockResolvedValue('granted');
+      constructor(title: string, options?: NotificationOptions) {
+        notificationSpy(title, options);
+      }
+    }
+    window.Notification = MockNotification as unknown as typeof Notification;
+
+    const state = createInitialState('2026-12-21');
+    function Harness() {
+      useBrowserReminders(state.schedule, true, '2026-12-21');
+      return null;
+    }
+
+    render(<Harness />);
+
+    // Jump wall clock past 17:00 before advancing the queued timeout
+    vi.setSystemTime(new Date(2026, 11, 21, 17, 15, 0));
+    act(() => {
+      vi.advanceTimersByTime(30 * 60_000);
+    });
+    expect(notificationSpy).not.toHaveBeenCalled();
   });
 });

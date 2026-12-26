@@ -85,7 +85,9 @@ export function Layout({
       <div className="md:pl-64">
         <main
           className={`mx-auto max-w-5xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] ${
-            hideMobileNav ? 'pb-8' : 'pb-24'
+            hideMobileNav
+              ? 'pb-8'
+              : 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]'
           } md:px-8 md:pt-8 md:pb-8`}
         >
           {children}

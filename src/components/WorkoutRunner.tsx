@@ -33,6 +33,8 @@ type ActiveExerciseItem = {
 };
 
 type RestTimerState = {
+  endAtMs: number | null;
+  pausedRemainingSeconds: number;
   remainingSeconds: number;
   totalSeconds: number;
   paused: boolean;
@@ -101,7 +103,7 @@ function findPreviousPerformance(
         ) {
           sessionBestSet = s;
         }
-        if (s.weightKg > bestWeightKg) {
+        if (s.reps > 0 && s.weightKg > bestWeightKg) {
           bestWeightKg = s.weightKg;
         }
       }
@@ -121,7 +123,7 @@ function findPreviousPerformance(
   return {
     lastWeightKg: lastSessionMatch.weightKg,
     lastReps: lastSessionMatch.reps,
-    bestWeightKg: Math.max(bestWeightKg, lastSessionMatch.weightKg),
+    bestWeightKg,
     lastDate: lastSessionMatch.date,
   };
 }
@@ -178,27 +180,54 @@ export function WorkoutRunner({
   });
 
   useEffect(() => {
-    if (!restTimer || restTimer.paused || restTimer.remainingSeconds <= 0) {
+    if (
+      !restTimer ||
+      restTimer.paused ||
+      restTimer.endAtMs === null ||
+      restTimer.remainingSeconds <= 0
+    ) {
       return;
     }
 
-    const intervalId = window.setInterval(() => {
+    const syncRemaining = () => {
       setRestTimer((prev) => {
-        if (!prev || prev.paused || prev.remainingSeconds <= 0) {
+        if (
+          !prev ||
+          prev.paused ||
+          prev.endAtMs === null ||
+          prev.remainingSeconds <= 0
+        ) {
+          return prev;
+        }
+        const nextRemaining = Math.max(
+          0,
+          Math.ceil((prev.endAtMs - Date.now()) / 1000),
+        );
+        if (nextRemaining === prev.remainingSeconds) {
           return prev;
         }
         return {
           ...prev,
-          remainingSeconds: Math.max(0, prev.remainingSeconds - 1),
+          remainingSeconds: nextRemaining,
         };
       });
-    }, 1000);
+    };
+
+    const intervalId = window.setInterval(syncRemaining, 1000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncRemaining();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [
     restTimer?.paused,
+    restTimer?.endAtMs,
     restTimer !== null,
     restTimer?.remainingSeconds === 0,
     restTimer?.startedToken,
@@ -335,10 +364,14 @@ export function WorkoutRunner({
     if (nextDone) {
       unlockAudio();
       const exercise = EXERCISES_BY_ID[targetItem.exerciseId];
+      const duration = targetItem.restSeconds;
+      const nowMs = Date.now();
       chimePlayedRef.current = false;
       setRestTimer((prev) => ({
-        remainingSeconds: targetItem.restSeconds,
-        totalSeconds: targetItem.restSeconds,
+        endAtMs: nowMs + duration * 1000,
+        pausedRemainingSeconds: duration,
+        remainingSeconds: duration,
+        totalSeconds: duration,
         paused: false,
         exerciseName: exercise ? exercise.nameVi : targetItem.exerciseId,
         startedToken: (prev?.startedToken ?? 0) + 1,
@@ -382,14 +415,63 @@ export function WorkoutRunner({
   const handleAdjustTimer = (deltaSeconds: number) => {
     setRestTimer((prev) => {
       if (!prev) return null;
-      const nextRemaining = Math.max(0, prev.remainingSeconds + deltaSeconds);
+      const nowMs = Date.now();
+      if (prev.paused) {
+        const nextRemaining = Math.max(
+          0,
+          prev.pausedRemainingSeconds + deltaSeconds,
+        );
+        if (nextRemaining > 0) {
+          chimePlayedRef.current = false;
+        }
+        return {
+          ...prev,
+          pausedRemainingSeconds: nextRemaining,
+          remainingSeconds: nextRemaining,
+          totalSeconds: Math.max(prev.totalSeconds, nextRemaining),
+        };
+      }
+
+      const currentRemaining =
+        prev.endAtMs !== null
+          ? Math.max(0, Math.ceil((prev.endAtMs - nowMs) / 1000))
+          : prev.remainingSeconds;
+      const nextRemaining = Math.max(0, currentRemaining + deltaSeconds);
       if (nextRemaining > 0) {
         chimePlayedRef.current = false;
       }
       return {
         ...prev,
+        endAtMs: nextRemaining > 0 ? nowMs + nextRemaining * 1000 : null,
+        pausedRemainingSeconds: nextRemaining,
         remainingSeconds: nextRemaining,
         totalSeconds: Math.max(prev.totalSeconds, nextRemaining),
+      };
+    });
+  };
+
+  const handleToggleTimerPause = () => {
+    setRestTimer((prev) => {
+      if (!prev) return null;
+      if (!prev.paused) {
+        const currentRemaining =
+          prev.endAtMs !== null
+            ? Math.max(0, Math.ceil((prev.endAtMs - Date.now()) / 1000))
+            : prev.remainingSeconds;
+        return {
+          ...prev,
+          paused: true,
+          endAtMs: null,
+          pausedRemainingSeconds: currentRemaining,
+          remainingSeconds: currentRemaining,
+        };
+      }
+      const nextRemaining = prev.pausedRemainingSeconds;
+      return {
+        ...prev,
+        paused: false,
+        endAtMs: nextRemaining > 0 ? Date.now() + nextRemaining * 1000 : null,
+        remainingSeconds: nextRemaining,
       };
     });
   };
@@ -420,7 +502,13 @@ export function WorkoutRunner({
   };
 
   return (
-    <div className={`space-y-5 ${restTimer ? 'pb-36' : 'pb-8'}`}>
+    <div
+      className={`space-y-5 ${
+        restTimer
+          ? 'pb-[calc(11rem+env(safe-area-inset-bottom,0px))]'
+          : 'pb-8'
+      }`}
+    >
       {/* Top Bar */}
       <header className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -645,6 +733,7 @@ export function WorkoutRunner({
                       inputMode="decimal"
                       aria-label={`Mức tạ (kg) ${displayName} set ${set.setNumber}`}
                       value={set.weightKg}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         handleSetFieldChange(
                           item.slotIndex,
@@ -662,6 +751,7 @@ export function WorkoutRunner({
                       inputMode="numeric"
                       aria-label={`Số rep ${displayName} set ${set.setNumber}`}
                       value={set.reps}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) =>
                         handleSetFieldChange(
                           item.slotIndex,
@@ -786,11 +876,7 @@ export function WorkoutRunner({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setRestTimer((prev) =>
-                    prev ? { ...prev, paused: !prev.paused } : null,
-                  )
-                }
+                onClick={handleToggleTimerPause}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
               >
                 {restTimer.paused ? (

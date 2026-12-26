@@ -15,13 +15,17 @@ import {
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import { EXERCISES, EXERCISES_BY_ID, PHASE_DEFINITIONS } from '../data/exercises';
-import { GOOGLE_CALENDAR_IMPORT_URL } from '../lib/calendarExporter';
+import {
+  GOOGLE_CALENDAR_IMPORT_URL,
+  isValidTimeHhMm,
+} from '../lib/calendarExporter';
 import { getCurrentWeekNumber } from '../lib/dateUtils';
 import { shouldSuggestDeload } from '../lib/scheduleEngine';
 import { exportBackupJson, validateAndParseBackup } from '../lib/storage';
@@ -90,7 +94,7 @@ function computeCompoundPrs(workoutHistory: WorkoutRecord[]): Array<{
 
       for (const set of ex.sets) {
         if (!set.done) continue;
-        if (set.weightKg <= 0 && set.reps <= 0) continue;
+        if (set.weightKg <= 0 || set.reps <= 0) continue;
 
         const existing = bestByExerciseId.get(ex.exerciseId);
         const isBetter =
@@ -135,14 +139,6 @@ function computeCompoundPrs(workoutHistory: WorkoutRecord[]): Array<{
       pr: bestByExerciseId.get(id) ?? null,
     };
   });
-}
-
-function isValidTimeHhMm(value: string): boolean {
-  const match = /^(\d{2}):(\d{2})$/.exec(value.trim());
-  if (!match) return false;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
 }
 
 type NoticeState = {
@@ -213,7 +209,7 @@ export function ProgressTab() {
   const [overrideFat, setOverrideFat] = useState(
     String(profile.manualMacroOverride.fatG),
   );
-  const [macroNotice, setMacroNotice] = useState<string | null>(null);
+  const [macroNotice, setMacroNotice] = useState<NoticeState>(null);
 
   // Default workout hours state
   const [defaultStartTime, setDefaultStartTime] = useState(
@@ -227,6 +223,25 @@ export function ProgressTab() {
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<AppState | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const backupCancelButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setWeightInput(String(profile.currentWeightKg));
+  }, [profile.currentWeightKg]);
+
+  useEffect(() => {
+    if (!pendingBackup) return;
+    backupCancelButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPendingBackup(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [pendingBackup]);
 
   // Keep profile form inputs in sync only when their persisted primitive fields change
   useEffect(() => {
@@ -349,21 +364,54 @@ export function ProgressTab() {
   };
 
   const handleSaveManualMacros = () => {
-    const calories = Math.max(800, Math.round(Number(overrideCalories) || 0));
-    const proteinG = Math.max(30, Math.round(Number(overrideProtein) || 0));
-    const carbsG = Math.max(0, Math.round(Number(overrideCarbs) || 0));
-    const fatG = Math.max(15, Math.round(Number(overrideFat) || 0));
+    const rawCalories = overrideCalories.trim();
+    const rawProtein = overrideProtein.trim();
+    const rawCarbs = overrideCarbs.trim();
+    const rawFat = overrideFat.trim();
+
+    const calories = Number(rawCalories);
+    const proteinG = Number(rawProtein);
+    const carbsG = Number(rawCarbs);
+    const fatG = Number(rawFat);
+
+    if (
+      !rawCalories ||
+      !rawProtein ||
+      !rawCarbs ||
+      !rawFat ||
+      !Number.isFinite(calories) ||
+      calories < 800 ||
+      calories > 10000 ||
+      !Number.isFinite(proteinG) ||
+      proteinG < 20 ||
+      proteinG > 500 ||
+      !Number.isFinite(carbsG) ||
+      carbsG < 0 ||
+      carbsG > 1500 ||
+      !Number.isFinite(fatG) ||
+      fatG < 10 ||
+      fatG > 400
+    ) {
+      setMacroNotice({
+        tone: 'error',
+        text: 'Vui lòng nhập macro hợp lệ (Calo 800–10000, Đạm 20–500g, Carbs 0–1500g, Fat 10–400g).',
+      });
+      return;
+    }
 
     actions.updateProfile({
       manualMacroOverride: {
         enabled: true,
-        calories,
-        proteinG,
-        carbsG,
-        fatG,
+        calories: Math.round(calories),
+        proteinG: Math.round(proteinG),
+        carbsG: Math.round(carbsG),
+        fatG: Math.round(fatG),
       },
     });
-    setMacroNotice('Đã cập nhật mục tiêu Macro thủ công.');
+    setMacroNotice({
+      tone: 'success',
+      text: 'Đã cập nhật mục tiêu Macro thủ công.',
+    });
   };
 
   const handleExportBackup = () => {
@@ -588,7 +636,9 @@ export function ProgressTab() {
             </div>
             <div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Đạm (1.9g/kg)
+                {profile.manualMacroOverride.enabled
+                  ? 'Đạm (thủ công)'
+                  : 'Đạm (1.9g/kg)'}
               </p>
               <p
                 data-testid="progress-target-protein"
@@ -1067,8 +1117,15 @@ export function ProgressTab() {
                   Lưu Macro thủ công
                 </button>
                 {macroNotice && (
-                  <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    {macroNotice}
+                  <span
+                    role={macroNotice.tone === 'error' ? 'alert' : undefined}
+                    className={`text-xs font-medium ${
+                      macroNotice.tone === 'error'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {macroNotice.text}
                   </span>
                 )}
               </div>
@@ -1166,21 +1223,18 @@ export function ProgressTab() {
             Xuất dữ liệu sao lưu (.json)
           </button>
 
-          <label
-            htmlFor="backup-file-input"
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-          >
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-900 transition-colors">
             <Upload className="h-4 w-4" />
             <span>Nhập dữ liệu sao lưu JSON</span>
+            <input
+              id="backup-file-input"
+              type="file"
+              accept=".json,application/json"
+              aria-label="Nhập dữ liệu sao lưu JSON"
+              onChange={(e) => void handleBackupFileSelected(e)}
+              className="sr-only"
+            />
           </label>
-          <input
-            id="backup-file-input"
-            type="file"
-            accept=".json,application/json"
-            aria-label="Nhập dữ liệu sao lưu JSON"
-            onChange={(e) => void handleBackupFileSelected(e)}
-            className="sr-only"
-          />
         </div>
 
         {importError && (
@@ -1201,42 +1255,52 @@ export function ProgressTab() {
         {/* Confirmation Dialog before applying valid backup */}
         {pendingBackup && (
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="import-confirm-title"
-            className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 space-y-3"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setPendingBackup(null);
+              }
+            }}
           >
-            <h3
-              id="import-confirm-title"
-              className="text-sm font-bold text-slate-900 dark:text-white"
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="import-confirm-title"
+              className="w-full max-w-md rounded-2xl border border-amber-500/50 bg-white dark:bg-slate-900 p-5 shadow-xl space-y-4"
             >
-              Xác nhận khôi phục dữ liệu từ bản sao lưu
-            </h3>
-            <p className="text-xs text-slate-700 dark:text-slate-300">
-              Tệp sao lưu hợp lệ gồm {pendingBackup.workoutHistory.length} buổi
-              tập và {pendingBackup.weightLogs.length} lần ghi cân nặng (mục
-              tiêu {pendingBackup.profile.targetWeightKg} kg). Khôi phục sẽ ghi
-              đè dữ liệu hiện tại trên thiết bị này.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  actions.importBackup(pendingBackup);
-                  setPendingBackup(null);
-                  setImportSuccess('Đã khôi phục dữ liệu từ bản sao lưu.');
-                }}
-                className="min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+              <h3
+                id="import-confirm-title"
+                className="text-sm font-bold text-slate-900 dark:text-white"
               >
-                Xác nhận khôi phục
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingBackup(null)}
-                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              >
-                Hủy
-              </button>
+                Xác nhận khôi phục dữ liệu từ bản sao lưu
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                Tệp sao lưu hợp lệ gồm {pendingBackup.workoutHistory.length} buổi
+                tập và {pendingBackup.weightLogs.length} lần ghi cân nặng (mục
+                tiêu {pendingBackup.profile.targetWeightKg} kg). Khôi phục sẽ ghi
+                đè dữ liệu hiện tại trên thiết bị này.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    actions.importBackup(pendingBackup);
+                    setPendingBackup(null);
+                    setImportSuccess('Đã khôi phục dữ liệu từ bản sao lưu.');
+                  }}
+                  className="min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+                >
+                  Xác nhận khôi phục
+                </button>
+                <button
+                  ref={backupCancelButtonRef}
+                  type="button"
+                  onClick={() => setPendingBackup(null)}
+                  className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  Hủy
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1264,6 +1328,13 @@ export function ProgressTab() {
                   onClick={() => {
                     actions.resetAllData();
                     setConfirmResetOpen(false);
+                    setPendingBackup(null);
+                    setImportError(null);
+                    setImportSuccess(null);
+                    setWeightError(null);
+                    setProfileNotice(null);
+                    setMacroNotice(null);
+                    setTimeNotice(null);
                   }}
                   className="min-h-[44px] rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 transition-colors"
                 >

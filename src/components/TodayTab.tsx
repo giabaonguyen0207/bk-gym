@@ -445,8 +445,9 @@ export function TodayTab({
         {(evaluation.status === 'under' ||
           evaluation.status === 'low_protein_high_cal') && (
           <p className="text-xs text-amber-700 dark:text-amber-300">
-            Còn thiếu khoảng {evaluation.deficit.calories} kcal và{' '}
-            {evaluation.deficit.proteinG}g đạm so với mục tiêu hôm nay.
+            {evaluation.deficit.calories > 0
+              ? `Còn thiếu khoảng ${evaluation.deficit.calories} kcal và ${evaluation.deficit.proteinG}g đạm so với mục tiêu hôm nay.`
+              : `Còn thiếu khoảng ${evaluation.deficit.proteinG}g đạm so với mục tiêu hôm nay.`}
           </p>
         )}
 
@@ -514,14 +515,19 @@ export function TodayTab({
               data-testid="water-display"
               className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-200"
             >
-              {habits.waterMl} / {profile.waterTargetMl} ml
+              {habits.waterMl} / {waterTarget} ml
             </span>
           </div>
 
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
             <div
+              role="progressbar"
+              aria-label="Nước uống"
+              aria-valuemin={0}
+              aria-valuemax={waterTarget}
+              aria-valuenow={habits.waterMl}
               className={`h-full rounded-full transition-all ${
-                habits.waterMl >= profile.waterTargetMl
+                habits.waterMl >= waterTarget
                   ? 'bg-emerald-500'
                   : 'bg-sky-500'
               }`}
@@ -599,7 +605,7 @@ export function TodayTab({
                 key={hrs}
                 type="button"
                 onClick={() => actions.setSleepHours(todayStr, hrs)}
-                className={`min-h-[44px] shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[44px] min-w-[44px] shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   habits.sleepHours === hrs
                     ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'

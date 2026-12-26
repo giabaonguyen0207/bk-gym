@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStateProvider } from '../../context/AppStateContext';
@@ -337,5 +337,37 @@ describe('NutritionTab & HomeMealBuilder', () => {
       within(library).getByText('Ức gà luộc/hấp sẵn'),
     ).toBeInTheDocument();
     expect(within(library).queryByText('Cơm trắng')).not.toBeInTheDocument();
+  });
+
+  it('uses single-plus date-aware add button, opaque sticky backdrop without duplicate safe-top padding, and validates custom macros', async () => {
+    const user = userEvent.setup();
+    renderNutritionTab();
+
+    const summarySection = screen.getByLabelText('Tổng dinh dưỡng trong ngày');
+    expect(summarySection.className).not.toContain('env(safe-area-inset-top');
+    expect(summarySection.className).toContain('bg-slate-50/95');
+
+    const library = screen.getByTestId('food-library-section');
+    const todayAddBtn = within(library).getAllByRole('button', {
+      name: '+ Thêm vào hôm nay',
+    })[0];
+    // No duplicate <Plus /> icon inside button that already starts with "+"
+    expect(todayAddBtn.querySelector('svg')).toBeNull();
+
+    // Navigate to another day -> button updates to "+ Thêm vào ngày này"
+    await user.click(screen.getByRole('button', { name: 'Ngày sau' }));
+    expect(
+      within(library).getAllByRole('button', { name: '+ Thêm vào ngày này' })
+        .length,
+    ).toBeGreaterThan(0);
+
+    // Custom food negative macro rejected with role="alert" (bypassing native min=0 popup)
+    const form = screen.getByTestId('custom-food-form');
+    await user.type(within(form).getByLabelText(/Tên món/i), 'Món thử nghiệm');
+    fireEvent.change(within(form).getByLabelText(/Calo/i), {
+      target: { value: '-100' },
+    });
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert')).toHaveTextContent(/hợp lệ/i);
   });
 });

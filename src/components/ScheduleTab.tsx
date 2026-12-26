@@ -19,6 +19,7 @@ import {
   formatExerciseSummary,
   generateWeeklyIcs,
   GOOGLE_CALENDAR_IMPORT_URL,
+  isValidTimeHhMm,
 } from '../lib/calendarExporter';
 import { addDays, diffWeeks, getIsoWeekMonday } from '../lib/dateUtils';
 import { resolveWorkoutForDate } from '../lib/scheduleEngine';
@@ -71,6 +72,10 @@ export function ScheduleTab({
     schedule.defaultStartTime,
   );
   const [sharedEndTime, setSharedEndTime] = useState(schedule.defaultEndTime);
+  const [defaultTimeError, setDefaultTimeError] = useState<string | null>(null);
+  const [slotTimeErrors, setSlotTimeErrors] = useState<Record<string, string>>(
+    {},
+  );
   const [permissionDeniedHint, setPermissionDeniedHint] = useState(false);
 
   useEffect(() => {
@@ -125,7 +130,52 @@ export function ScheduleTab({
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  };
+
+  const handleApplyTimeToAll = () => {
+    const start = sharedStartTime.trim();
+    const end = sharedEndTime.trim();
+    if (!isValidTimeHhMm(start) || !isValidTimeHhMm(end) || start >= end) {
+      setDefaultTimeError(
+        'Khung giờ không hợp lệ. Giờ kết thúc phải sau giờ bắt đầu.',
+      );
+      return;
+    }
+    setDefaultTimeError(null);
+    setSlotTimeErrors({});
+    actions.applyTimeToAllSlots(start, end);
+  };
+
+  const handleSlotTimeChange = (
+    slotId: string,
+    field: 'startTime' | 'endTime',
+    nextValue: string,
+    currentStart: string,
+    currentEnd: string,
+  ) => {
+    const nextStart = (field === 'startTime' ? nextValue : currentStart).trim();
+    const nextEnd = (field === 'endTime' ? nextValue : currentEnd).trim();
+    if (
+      !isValidTimeHhMm(nextStart) ||
+      !isValidTimeHhMm(nextEnd) ||
+      nextStart >= nextEnd
+    ) {
+      setSlotTimeErrors((prev) => ({
+        ...prev,
+        [slotId]: 'Khung giờ không hợp lệ. Giờ kết thúc phải sau giờ bắt đầu.',
+      }));
+      return;
+    }
+    setSlotTimeErrors((prev) => {
+      if (!(slotId in prev)) return prev;
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+    actions.updateSlot(slotId, { [field]: nextValue.trim() });
   };
 
   const handleToggleBrowserNotifications = async () => {
@@ -276,14 +326,20 @@ export function ScheduleTab({
             </label>
             <button
               type="button"
-              onClick={() =>
-                actions.applyTimeToAllSlots(sharedStartTime, sharedEndTime)
-              }
+              onClick={handleApplyTimeToAll}
               className="min-h-[44px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
             >
               Áp dụng khung giờ cho tất cả các buổi
             </button>
           </div>
+          {defaultTimeError && (
+            <p
+              role="alert"
+              className="text-xs font-medium text-rose-600 dark:text-rose-400"
+            >
+              {defaultTimeError}
+            </p>
+          )}
         </div>
       </section>
 
@@ -457,9 +513,13 @@ export function ScheduleTab({
                       aria-label={`Giờ bắt đầu buổi ${index + 1}`}
                       value={slot.startTime}
                       onChange={(e) =>
-                        actions.updateSlot(slot.id, {
-                          startTime: e.target.value,
-                        })
+                        handleSlotTimeChange(
+                          slot.id,
+                          'startTime',
+                          e.target.value,
+                          slot.startTime,
+                          slot.endTime,
+                        )
                       }
                       className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100"
                     />
@@ -474,14 +534,27 @@ export function ScheduleTab({
                       aria-label={`Giờ kết thúc buổi ${index + 1}`}
                       value={slot.endTime}
                       onChange={(e) =>
-                        actions.updateSlot(slot.id, {
-                          endTime: e.target.value,
-                        })
+                        handleSlotTimeChange(
+                          slot.id,
+                          'endTime',
+                          e.target.value,
+                          slot.startTime,
+                          slot.endTime,
+                        )
                       }
                       className="min-h-[44px] w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-medium text-slate-900 dark:text-slate-100"
                     />
                   </label>
                 </div>
+
+                {slotTimeErrors[slot.id] && (
+                  <p
+                    role="alert"
+                    className="text-xs font-medium text-rose-600 dark:text-rose-400"
+                  >
+                    {slotTimeErrors[slot.id]}
+                  </p>
+                )}
 
                 {/* Per-slot Google Calendar Deep Links */}
                 <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -1,5 +1,5 @@
-import { AlertTriangle, X } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, RotateCcw, X } from 'lucide-react';
+import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Layout, type TabId } from './components/Layout';
 import { NutritionTab } from './components/NutritionTab';
 import { ProgressTab } from './components/ProgressTab';
@@ -7,6 +7,97 @@ import { ScheduleTab } from './components/ScheduleTab';
 import { TodayTab } from './components/TodayTab';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { useBrowserReminders } from './hooks/useBrowserReminders';
+import { STORAGE_KEY } from './types/domain';
+
+type ErrorBoundaryState = {
+  hasError: boolean;
+  errorMessage: string | null;
+};
+
+export class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = {
+    hasError: false,
+    errorMessage: null,
+  };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error.message || null,
+    };
+  }
+
+  componentDidCatch(_error: Error, _errorInfo: ErrorInfo): void {
+    // Error UI provides safe reload or local-data reset recovery.
+  }
+
+  private handleReload = () => {
+    window.location.reload();
+  };
+
+  private handleResetAndReload = () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors in restricted environments
+    }
+    window.location.reload();
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+          <div
+            role="alert"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/40 bg-white p-6 shadow-md dark:bg-slate-900"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+              <div className="space-y-1">
+                <h1 className="text-base font-bold">
+                  Đã xảy ra lỗi ngoài ý muốn
+                </h1>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Ứng dụng gặp sự cố khi hiển thị dữ liệu. Bạn có thể tải lại
+                  trang để thử tiếp tục, hoặc đặt lại dữ liệu cục bộ về mặc định
+                  nếu lỗi vẫn lặp lại.
+                </p>
+                {this.state.errorMessage && (
+                  <p className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300 break-words">
+                    {this.state.errorMessage}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={this.handleReload}
+                className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+              >
+                Tải lại trang
+              </button>
+              <button
+                type="button"
+                onClick={this.handleResetAndReload}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300 transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Đặt lại dữ liệu
+              </button>
+            </div>
+          </div>
+        </main>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 function AppShell() {
   const { state, todayStr, recoveredFromError } = useAppState();
@@ -72,13 +163,15 @@ function AppShell() {
           onNavigateTab={setActiveTab}
         />
       )}
-      {activeTab === 'schedule' && (
-        <ScheduleTab
-          activeWorkoutId={activeWorkoutId}
-          onStartWorkout={handleStartWorkout}
-          onExitWorkout={handleExitWorkout}
-          reminderControl={reminderControl}
-        />
+      {(activeTab === 'schedule' || activeWorkoutId !== null) && (
+        <div className={activeTab === 'schedule' ? undefined : 'hidden'}>
+          <ScheduleTab
+            activeWorkoutId={activeWorkoutId}
+            onStartWorkout={handleStartWorkout}
+            onExitWorkout={handleExitWorkout}
+            reminderControl={reminderControl}
+          />
+        </div>
       )}
       {activeTab === 'nutrition' && <NutritionTab />}
       {activeTab === 'progress' && <ProgressTab />}
@@ -86,12 +179,14 @@ function AppShell() {
   );
 }
 
-/** Root application component wrapping BK Gym Coach in AppStateProvider. */
+/** Root application component wrapping BK Gym Coach in AppStateProvider and AppErrorBoundary. */
 export function App() {
   return (
-    <AppStateProvider>
-      <AppShell />
-    </AppStateProvider>
+    <AppErrorBoundary>
+      <AppStateProvider>
+        <AppShell />
+      </AppStateProvider>
+    </AppErrorBoundary>
   );
 }
 

@@ -196,8 +196,10 @@ describe('ScheduleTab', () => {
     expect(urlB.searchParams.get('text')).toContain('Full Body B');
   });
 
-  it('renders Google Calendar .ics download, import link, sub-calendar tip, and Notification fallback when unsupported', async () => {
-    const user = userEvent.setup();
+  it('renders Google Calendar .ics download, import link, sub-calendar tip, and Notification fallback when unsupported', () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 21, 9, 0, 0));
     // @ts-expect-error simulate unsupported Notification API
     delete window.Notification;
 
@@ -231,18 +233,53 @@ describe('ScheduleTab', () => {
         screen.getByText(/Trình duyệt này chưa hỗ trợ thông báo/i),
       ).toBeInTheDocument();
 
-      await user.click(downloadBtn);
+      fireEvent.click(downloadBtn);
 
       expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
       const blobArg = createObjectUrlSpy.mock.calls[0][0] as Blob;
       expect(blobArg).toBeInstanceOf(Blob);
       expect(blobArg.type).toBe('text/calendar;charset=utf-8');
       expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      // Deferred revocation so iOS Safari does not abort download
+      expect(revokeObjectUrlSpy).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
       expect(revokeObjectUrlSpy).toHaveBeenCalledWith('blob:bk-gym-ics');
     } finally {
       URL.createObjectURL = originalCreateObjectURL;
       URL.revokeObjectURL = originalRevokeObjectURL;
     }
+  });
+
+  it('rejects invalid time ranges in apply-to-all and per-slot updates with rose role="alert"', async () => {
+    const user = userEvent.setup();
+    renderScheduleTab();
+
+    const defaultStart = screen.getByLabelText(/Giờ bắt đầu mặc định/i);
+    const defaultEnd = screen.getByLabelText(/Giờ kết thúc mặc định/i);
+    fireEvent.change(defaultStart, { target: { value: '19:00' } });
+    fireEvent.change(defaultEnd, { target: { value: '18:00' } });
+    await user.click(
+      screen.getByRole('button', {
+        name: /Áp dụng khung giờ cho tất cả các buổi/i,
+      }),
+    );
+
+    const defaultAlert = screen.getByRole('alert');
+    expect(defaultAlert).toHaveTextContent(/Giờ kết thúc phải sau giờ bắt đầu/i);
+    expect(defaultAlert.className).toContain('text-rose-');
+
+    const firstCard = screen.getAllByTestId('schedule-slot-card')[0];
+    expect(within(firstCard).getByLabelText(/Giờ bắt đầu/i)).toHaveValue('17:00');
+    expect(within(firstCard).getByLabelText(/Giờ kết thúc/i)).toHaveValue('18:00');
+
+    // Per-slot invalid time range
+    fireEvent.change(within(firstCard).getByLabelText(/Giờ bắt đầu/i), {
+      target: { value: '20:00' },
+    });
+    const slotAlert = within(firstCard).getByRole('alert');
+    expect(slotAlert).toHaveTextContent(/Giờ kết thúc phải sau giờ bắt đầu/i);
+    expect(slotAlert.className).toContain('text-rose-');
+    expect(within(firstCard).getByLabelText(/Giờ bắt đầu/i)).toHaveValue('17:00');
   });
 
   it('requests notification permission and toggles browser notifications when supported', async () => {
@@ -621,6 +658,88 @@ describe('WorkoutRunner', () => {
     });
     await user.clear(weightInputs[0]);
     await user.type(weightInputs[0], '60');
+    await user.click(tickButtons[0]);
+
+    expect(
+      within(firstCard).getByText(/Kỷ lục mới \(PR\)/i),
+    ).toBeInTheDocument();
+  });
+
+  it('catches up wall-clock rest timer immediately on visibilitychange and adds safe-area bottom padding', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 21, 17, 0, 0));
+    vi.spyOn(audioChime, 'unlockAudio').mockImplementation(() => {});
+    const chimeSpy = vi
+      .spyOn(audioChime, 'playRestCompleteChime')
+      .mockImplementation(() => {});
+
+    const { container } = renderWorkoutRunner({ templateId: 'fb_a' });
+    const firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const tickButtons = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    });
+
+    fireEvent.click(tickButtons[0]);
+    expect(container.firstElementChild?.className).toContain(
+      'pb-[calc(11rem+env(safe-area-inset-bottom,0px))]',
+    );
+    expect(within(screen.getByTestId('rest-timer-bar')).getByText('01:30')).toBeInTheDocument();
+
+    // Simulate phone locked for 95s without running interval callbacks
+    vi.setSystemTime(new Date(2026, 11, 21, 17, 1, 35));
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(
+      within(screen.getByTestId('rest-timer-bar')).getByText('00:00'),
+    ).toBeInTheDocument();
+    expect(chimeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores done sets with 0 reps when computing bestWeightKg for PR badges', async () => {
+    const user = userEvent.setup();
+    const state = createInitialState('2026-12-21');
+    state.workoutHistory = [
+      {
+        id: 'zero-rep-session',
+        date: '2026-12-18',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 40,
+        totalVolumeKg: 0,
+        completedAt: '2026-12-18T18:00:00.000Z',
+        exercises: [
+          {
+            exerciseId: 'barbell_squat',
+            exerciseName: 'Squat tạ đòn',
+            sets: [
+              { setNumber: 1, weightKg: 50, reps: 8, done: true },
+              { setNumber: 2, weightKg: 100, reps: 0, done: true },
+            ],
+          },
+        ],
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    renderWorkoutRunner({ templateId: 'fb_a' });
+
+    const firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const weightInputs = within(firstCard).getAllByLabelText(/Mức tạ \(kg\)/i);
+    const repInputs = within(firstCard).getAllByLabelText(/Số rep/i);
+    const tickButtons = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    });
+
+    await user.clear(weightInputs[0]);
+    await user.type(weightInputs[0], '60');
+    await user.clear(repInputs[0]);
+    await user.type(repInputs[0], '8');
     await user.click(tickButtons[0]);
 
     expect(

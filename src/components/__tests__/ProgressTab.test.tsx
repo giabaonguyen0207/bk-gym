@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '../../App';
+import { App, AppErrorBoundary } from '../../App';
 import { AppStateProvider } from '../../context/AppStateContext';
 import { GOOGLE_CALENDAR_IMPORT_URL } from '../../lib/calendarExporter';
 import { createInitialState, exportBackupJson } from '../../lib/storage';
@@ -379,6 +379,123 @@ describe('ProgressTab', () => {
     expect(stored.schedule.defaultEndTime).toBe('18:00');
     expect(stored.schedule.weeklySlots[0].startTime).toBe('17:00');
   });
+
+  it('rejects out-of-range/blank manual macros with rose alert, switches label to Đạm (thủ công), and ignores 0-rep/0-kg PR sets', async () => {
+    const user = userEvent.setup();
+    const seeded = createInitialState('2026-12-21');
+    seeded.profile.manualMacroOverride = {
+      enabled: true,
+      calories: 2500,
+      proteinG: 110,
+      carbsG: 340,
+      fatG: 70,
+    };
+    seeded.weightLogs = [{ date: '2026-12-21', weightKg: 58 }];
+    seeded.profile.currentWeightKg = 58;
+    seeded.workoutHistory = [
+      {
+        id: 'w-pr-zero',
+        date: '2026-12-19',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 45,
+        totalVolumeKg: 500,
+        completedAt: '2026-12-19T18:00:00.000Z',
+        exercises: [
+          {
+            exerciseId: 'barbell_bench_press',
+            exerciseName: 'Đẩy ngực ngang tạ đòn',
+            sets: [
+              { setNumber: 1, weightKg: 50, reps: 8, done: true },
+              { setNumber: 2, weightKg: 120, reps: 0, done: true },
+              { setNumber: 3, weightKg: 0, reps: 20, done: true },
+            ],
+          },
+        ],
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+
+    renderProgressTab();
+
+    expect(screen.getByText('Đạm (thủ công)')).toBeInTheDocument();
+    expect(screen.queryByText('Đạm (1.9g/kg)')).not.toBeInTheDocument();
+
+    const prSection = screen.getByTestId('compound-pr-section');
+    expect(within(prSection).getByText('50 kg × 8 rep')).toBeInTheDocument();
+    expect(within(prSection).queryByText(/120 kg/)).not.toBeInTheDocument();
+
+    // WeightChart dot uses theme-aware stroke classes rather than hardcoded #0f172a
+    const dot = screen.getByTestId('weight-chart-dot');
+    expect(dot).not.toHaveAttribute('stroke', '#0f172a');
+    expect(dot.getAttribute('class')).toContain('stroke-white');
+    expect(dot.getAttribute('class')).toContain('dark:stroke-slate-950');
+
+    // Invalid manual macro value -> rose alert, state untouched
+    const calInput = screen.getByLabelText(/Calo mục tiêu \(kcal\)/i);
+    fireEvent.change(calInput, { target: { value: '500' } });
+    await user.click(screen.getByRole('button', { name: /Lưu Macro thủ công/i }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/macro hợp lệ/i);
+    expect(alert.className).toContain('text-rose-');
+    expect(readStoredState().profile.manualMacroOverride.calories).toBe(2500);
+  });
+
+  it('closes backup dialog on Escape with focus transfer, resyncs weightInput, and clears notices on reset', async () => {
+    const user = userEvent.setup();
+    const initial = createInitialState('2026-12-21');
+    initial.weightLogs = [{ date: '2026-12-21', weightKg: 59 }];
+    initial.profile.currentWeightKg = 59;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+
+    renderProgressTab();
+
+    // Trigger backup dialog
+    const incoming = createInitialState('2026-12-21');
+    incoming.profile.targetWeightKg = 68;
+    const validFile = new File([exportBackupJson(incoming)], 'backup.json', {
+      type: 'application/json',
+    });
+    const fileInput = screen.getByLabelText(/Nhập dữ liệu sao lưu JSON/i);
+    expect(fileInput.closest('label')?.className).toContain('focus-within:ring-2');
+
+    await user.upload(fileInput, validFile);
+    const dialog = await screen.findByRole('dialog');
+    const cancelBtn = within(dialog).getByRole('button', { name: 'Hủy' });
+    expect(cancelBtn).toHaveFocus();
+
+    // Escape closes dialog without modifying state
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(readStoredState().profile.targetWeightKg).toBe(63);
+
+    // Re-open dialog, trigger reset directly -> clears pendingBackup and resyncs weightInput to 55
+    await user.upload(
+      screen.getByLabelText(/Nhập dữ liệu sao lưu JSON/i),
+      validFile,
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    // Trigger reset via closing with Escape first, producing an importError, then resetting
+    await user.keyboard('{Escape}');
+    const badFile = new File(['{bad'], 'bad.json', { type: 'application/json' });
+    await user.upload(
+      screen.getByLabelText(/Nhập dữ liệu sao lưu JSON/i),
+      badFile,
+    );
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Khôi phục dữ liệu mặc định/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /Xác nhận đặt lại mặc định/i }),
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Cân nặng \(kg\)/i)).toHaveValue(55);
+  });
 });
 
 describe('App full integration', () => {
@@ -440,5 +557,64 @@ describe('App full integration', () => {
     expect(
       screen.getByRole('heading', { name: 'Tiến độ' }),
     ).toBeInTheDocument();
+  });
+
+  it('keeps active WorkoutRunner mounted across desktop tab switches so checked sets are preserved', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Start workout
+    await user.click(screen.getByRole('button', { name: /Bắt đầu tập/i }));
+    const firstCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const firstTick = within(firstCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    })[0];
+    await user.click(firstTick);
+    expect(firstTick).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('rest-timer-bar')).toBeInTheDocument();
+
+    // Switch to Ăn uống via desktop nav mid-workout
+    const desktopNav = screen.getByRole('navigation', {
+      name: 'Điều hướng chính',
+    });
+    await user.click(within(desktopNav).getByRole('button', { name: 'Ăn uống' }));
+    expect(
+      screen.getByLabelText('Tổng dinh dưỡng trong ngày'),
+    ).toBeInTheDocument();
+
+    // Switch back to Lịch & Tập -> ticked set and rest timer must still be present
+    await user.click(
+      within(desktopNav).getByRole('button', { name: 'Lịch & Tập' }),
+    );
+    const restoredCard = screen.getAllByTestId('workout-exercise-card')[0];
+    const restoredTick = within(restoredCard).getAllByRole('button', {
+      name: /Hoàn thành set/i,
+    })[0];
+    expect(restoredTick).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('rest-timer-bar')).toBeInTheDocument();
+  });
+
+  it('renders Vietnamese recovery UI from AppErrorBoundary when a child throws', () => {
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    function Bomb(): never {
+      throw new Error('Boom render failure');
+    }
+
+    render(
+      <AppErrorBoundary>
+        <Bomb />
+      </AppErrorBoundary>,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Đã xảy ra lỗi ngoài ý muốn/i);
+    expect(alert).toHaveTextContent(/Boom render failure/i);
+    expect(screen.getByRole('button', { name: /Tải lại trang/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đặt lại dữ liệu/i })).toBeInTheDocument();
+
+    consoleErrorSpy.mockRestore();
   });
 });

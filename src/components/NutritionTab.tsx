@@ -146,14 +146,18 @@ function formatVietnameseDateLabel(dateStr: string, todayStr: string): string {
   return `${WEEKDAY_SHORT_VI[date.getDay()]} • ${formatted}`;
 }
 
-function formatVerdictDetail(evaluation: NutritionEvaluation): string {
+function formatVerdictDetail(
+  evaluation: NutritionEvaluation,
+  isToday: boolean,
+): string {
+  const dayPhrase = isToday ? 'hôm nay' : 'ngày này';
   if (evaluation.status === 'over') {
     return evaluation.surplusCalories > 0
       ? `Vượt +${evaluation.surplusCalories} kcal so với mục tiêu`
-      : 'Vượt nhẹ mục tiêu hôm nay';
+      : `Vượt nhẹ mục tiêu ${dayPhrase}`;
   }
   if (evaluation.status === 'on_target') {
-    return 'Đã đạt cân đối calo & đạm hôm nay';
+    return `Đã đạt cân đối calo & đạm ${dayPhrase}`;
   }
 
   const missingParts: string[] = [];
@@ -361,10 +365,28 @@ export function NutritionTab() {
       return;
     }
 
-    const calories = Math.max(0, Number(customCalories) || 0);
-    const proteinG = Math.max(0, Number(customProtein) || 0);
-    const carbsG = Math.max(0, Number(customCarbs) || 0);
-    const fatG = Math.max(0, Number(customFat) || 0);
+    const parseMacroInput = (raw: string): number | null => {
+      if (raw.trim() === '') return 0;
+      const num = Number(raw);
+      if (!Number.isFinite(num) || num < 0) return null;
+      return num;
+    };
+
+    const calories = parseMacroInput(customCalories);
+    const proteinG = parseMacroInput(customProtein);
+    const carbsG = parseMacroInput(customCarbs);
+    const fatG = parseMacroInput(customFat);
+    if (
+      calories === null ||
+      proteinG === null ||
+      carbsG === null ||
+      fatG === null
+    ) {
+      setCustomFormError(
+        'Vui lòng nhập các chỉ số macro hợp lệ (>= 0).',
+      );
+      return;
+    }
     const servingLabel = customServing.trim() || '1 phần';
 
     const customFood: FoodItem = {
@@ -399,12 +421,14 @@ export function NutritionTab() {
     setCustomFat('');
   };
 
+  const isToday = selectedDate === todayStr;
+
   return (
     <div className="space-y-6">
       {/* Sticky Top Nutrition Summary Header */}
       <section
         aria-label="Tổng dinh dưỡng trong ngày"
-        className="sticky top-0 z-20 pt-[env(safe-area-inset-top,0px)]"
+        className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur py-1"
       >
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-4 shadow-md space-y-3">
           {/* Date Switcher & Verdict Row */}
@@ -446,7 +470,7 @@ export function NutritionTab() {
                 {evaluation.label}
               </span>
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-                {formatVerdictDetail(evaluation)}
+                {formatVerdictDetail(evaluation, isToday)}
               </span>
             </div>
           </div>
@@ -877,8 +901,9 @@ export function NutritionTab() {
                     }
                     className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>+ Thêm vào hôm nay</span>
+                    <span>
+                      {isToday ? '+ Thêm vào hôm nay' : '+ Thêm vào ngày này'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1086,7 +1111,10 @@ export function NutritionTab() {
           </label>
 
           {customFormError && (
-            <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+            <p
+              role="alert"
+              className="text-xs font-medium text-rose-600 dark:text-rose-400"
+            >
               {customFormError}
             </p>
           )}

@@ -207,7 +207,7 @@ export function WeightChart({
               cy={pt.y}
               r={4.5}
               fill="#10b981"
-              stroke="#0f172a"
+              className="stroke-white dark:stroke-slate-950"
               strokeWidth={1.5}
             >
               <title>{`${pt.date}: ${pt.weightKg} kg`}</title>
