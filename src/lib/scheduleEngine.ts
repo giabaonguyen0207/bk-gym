@@ -121,7 +121,7 @@ function withWeeklyTargetSnapshot(
     (monday) => diffWeeks(monday, currentMonday) > 0,
   );
   if (priorMondays.length > 0) {
-    priorMondays.sort((a, b) => diffWeeks(b, a));
+    priorMondays.sort((a, b) => diffWeeks(a, b));
     const latestPriorMonday = getIsoWeekMonday(priorMondays[0]);
     const gapWeeks = diffWeeks(latestPriorMonday, currentMonday);
     for (let weekOffset = 1; weekOffset < gapWeeks; weekOffset += 1) {

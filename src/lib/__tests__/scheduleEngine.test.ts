@@ -563,4 +563,25 @@ describe('scheduleEngine', () => {
       '2027-01-11': 4,
     });
   });
+
+  it('backfills only between the latest prior snapshot and currentMonday when earlier gaps exist', () => {
+    const scheduleInExam = makeSchedule({
+      sessionsPerWeek: 3,
+      examWeekMode: true,
+      savedSlotsBeforeExam: buildWeeklySlots(3),
+      weeklySlots: buildWeeklySlots(2),
+      weeklyTargetsByWeek: {
+        '2026-12-07': 3,
+        '2026-12-21': 2,
+      },
+    });
+
+    const examOff = toggleExamWeekMode(scheduleInExam, false, '2026-12-28');
+    expect(examOff.weeklyTargetsByWeek).toEqual({
+      '2026-12-07': 3,
+      '2026-12-21': 2,
+      '2026-12-28': 3,
+    });
+    expect(examOff.weeklyTargetsByWeek['2026-12-14']).toBeUndefined();
+  });
 });
