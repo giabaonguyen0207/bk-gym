@@ -464,4 +464,103 @@ describe('scheduleEngine', () => {
         .dailyCheckInStreak,
     ).toBe(0);
   });
+
+  it('backfills un-snapshotted intermediate weeks when upgrading sessionsPerWeek', () => {
+    const startDate = '2026-12-21';
+    const initial = makeSchedule({
+      sessionsPerWeek: 3,
+      abAnchorWeekMonday: '2026-12-21',
+      weeklyTargetsByWeek: {
+        '2026-12-21': 3,
+      },
+    });
+
+    // Week 2 (2026-12-28) has no settings change; user upgrades to 4/week in Week 3 (2027-01-04)
+    const upgraded = updateSessionsPerWeek(initial, 4, '2027-01-04');
+    expect(upgraded.weeklyTargetsByWeek).toEqual({
+      '2026-12-21': 3,
+      '2026-12-28': 3,
+      '2027-01-04': 4,
+    });
+
+    const workouts: WorkoutRecord[] = [
+      // Week 1: 3/3
+      makeWorkout('2026-12-21'),
+      makeWorkout('2026-12-23'),
+      makeWorkout('2026-12-25'),
+      // Week 2: 3/3 (before upgrading to 4/week)
+      makeWorkout('2026-12-28'),
+      makeWorkout('2026-12-30'),
+      makeWorkout('2027-01-01'),
+    ];
+
+    expect(
+      computeStreaks(upgraded, workouts, {}, startDate, '2027-01-05')
+        .weeklyStreak,
+    ).toBe(2);
+  });
+
+  it('backfills un-snapshotted intermediate weeks across multi-week examWeekMode', () => {
+    const startDate = '2026-12-21';
+    let schedule = makeSchedule({
+      sessionsPerWeek: 3,
+      abAnchorWeekMonday: '2026-12-21',
+      weeklyTargetsByWeek: {
+        '2026-12-21': 3,
+      },
+    });
+
+    // Week 2 (2026-12-28): enable exam mode; Week 3 (2027-01-04): stays in exam mode with no toggle call
+    schedule = toggleExamWeekMode(schedule, true, '2026-12-28');
+    // Week 4 (2027-01-11): disable exam mode
+    schedule = toggleExamWeekMode(schedule, false, '2027-01-11');
+
+    expect(schedule.weeklyTargetsByWeek).toEqual({
+      '2026-12-21': 3,
+      '2026-12-28': 2,
+      '2027-01-04': 2,
+      '2027-01-11': 3,
+    });
+
+    const workouts: WorkoutRecord[] = [
+      // Week 1: 3/3
+      makeWorkout('2026-12-21'),
+      makeWorkout('2026-12-23'),
+      makeWorkout('2026-12-25'),
+      // Week 2 (exam): 2/2
+      makeWorkout('2026-12-28', 'fb_compact_a'),
+      makeWorkout('2026-12-31', 'fb_compact_b'),
+      // Week 3 (exam continued): 2/2
+      makeWorkout('2027-01-04', 'fb_compact_a'),
+      makeWorkout('2027-01-07', 'fb_compact_b'),
+    ];
+
+    expect(
+      computeStreaks(schedule, workouts, {}, startDate, '2027-01-12')
+        .weeklyStreak,
+    ).toBe(3);
+  });
+
+  it('handles weeklyTargetsByWeek with no keys prior to currentMonday cleanly', () => {
+    const emptySnapshots = makeSchedule({
+      sessionsPerWeek: 3,
+      weeklyTargetsByWeek: {},
+    });
+
+    const examOn = toggleExamWeekMode(emptySnapshots, true, '2027-01-06');
+    expect(examOn.weeklyTargetsByWeek).toEqual({ '2027-01-04': 2 });
+
+    const examOff = toggleExamWeekMode(examOn, false, '2027-01-06');
+    expect(examOff.weeklyTargetsByWeek).toEqual({ '2027-01-04': 3 });
+
+    const futureOnlySnapshots = makeSchedule({
+      sessionsPerWeek: 3,
+      weeklyTargetsByWeek: { '2027-01-11': 4 },
+    });
+    const updated = updateSessionsPerWeek(futureOnlySnapshots, 5, '2027-01-06');
+    expect(updated.weeklyTargetsByWeek).toEqual({
+      '2027-01-04': 5,
+      '2027-01-11': 4,
+    });
+  });
 });

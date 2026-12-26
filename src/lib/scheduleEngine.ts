@@ -105,6 +105,37 @@ export function resolveWorkoutForDate(
   };
 }
 
+function withWeeklyTargetSnapshot(
+  schedule: ScheduleState,
+  currentMonday: string,
+  nextTarget: number,
+): Record<string, number> {
+  const previousActiveTarget = schedule.examWeekMode
+    ? 2
+    : schedule.sessionsPerWeek;
+  const nextSnapshots: Record<string, number> = {
+    ...schedule.weeklyTargetsByWeek,
+  };
+
+  const priorMondays = Object.keys(nextSnapshots).filter(
+    (monday) => diffWeeks(monday, currentMonday) > 0,
+  );
+  if (priorMondays.length > 0) {
+    priorMondays.sort((a, b) => diffWeeks(b, a));
+    const latestPriorMonday = getIsoWeekMonday(priorMondays[0]);
+    const gapWeeks = diffWeeks(latestPriorMonday, currentMonday);
+    for (let weekOffset = 1; weekOffset < gapWeeks; weekOffset += 1) {
+      const missingMonday = addDays(latestPriorMonday, weekOffset * 7);
+      if (nextSnapshots[missingMonday] === undefined) {
+        nextSnapshots[missingMonday] = previousActiveTarget;
+      }
+    }
+  }
+
+  nextSnapshots[currentMonday] = nextTarget;
+  return nextSnapshots;
+}
+
 /** Enables or disables 2-day Exam Week mode without altering past weeks' target snapshots. */
 export function toggleExamWeekMode(
   schedule: ScheduleState,
@@ -112,6 +143,11 @@ export function toggleExamWeekMode(
   todayStr: string,
 ): ScheduleState {
   const currentMonday = getIsoWeekMonday(todayStr);
+  const weeklyTargetsByWeek = withWeeklyTargetSnapshot(
+    schedule,
+    currentMonday,
+    enabled ? 2 : schedule.sessionsPerWeek,
+  );
 
   if (enabled) {
     const savedSlotsBeforeExam = schedule.examWeekMode
@@ -127,10 +163,7 @@ export function toggleExamWeekMode(
         schedule.defaultStartTime,
         schedule.defaultEndTime,
       ),
-      weeklyTargetsByWeek: {
-        ...schedule.weeklyTargetsByWeek,
-        [currentMonday]: 2,
-      },
+      weeklyTargetsByWeek,
     };
   }
 
@@ -148,10 +181,7 @@ export function toggleExamWeekMode(
     examWeekMode: false,
     savedSlotsBeforeExam: null,
     weeklySlots: restoredSlots,
-    weeklyTargetsByWeek: {
-      ...schedule.weeklyTargetsByWeek,
-      [currentMonday]: schedule.sessionsPerWeek,
-    },
+    weeklyTargetsByWeek,
   };
 }
 
@@ -167,16 +197,18 @@ export function updateSessionsPerWeek(
     schedule.defaultStartTime,
     schedule.defaultEndTime,
   );
+  const weeklyTargetsByWeek = withWeeklyTargetSnapshot(
+    schedule,
+    currentMonday,
+    schedule.examWeekMode ? 2 : sessionsPerWeek,
+  );
 
   if (schedule.examWeekMode) {
     return {
       ...schedule,
       sessionsPerWeek,
       savedSlotsBeforeExam: nextSlots,
-      weeklyTargetsByWeek: {
-        ...schedule.weeklyTargetsByWeek,
-        [currentMonday]: 2,
-      },
+      weeklyTargetsByWeek,
     };
   }
 
@@ -184,10 +216,7 @@ export function updateSessionsPerWeek(
     ...schedule,
     sessionsPerWeek,
     weeklySlots: nextSlots,
-    weeklyTargetsByWeek: {
-      ...schedule.weeklyTargetsByWeek,
-      [currentMonday]: sessionsPerWeek,
-    },
+    weeklyTargetsByWeek,
   };
 }
 
