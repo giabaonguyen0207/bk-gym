@@ -329,8 +329,8 @@ export function TodayTab({
                     key={target.exerciseId}
                     className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-950/70 px-3 py-2 text-xs border border-slate-200/70 dark:border-slate-800/80"
                   >
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate pr-2">
-                      {ex?.nameVi ?? target.exerciseId}
+                    <span className="font-medium text-slate-800 dark:text-slate-200 pr-2">
+                      {ex ? `${ex.nameVi} (${ex.nameEn})` : target.exerciseId}
                     </span>
                     <span className="shrink-0 text-slate-500 dark:text-slate-400 tabular-nums">
                       {target.sets} × {target.reps}

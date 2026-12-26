@@ -81,7 +81,7 @@ export function Layout({
 
       {/* Main Content Container */}
       <div className="md:pl-64">
-        <main className="mx-auto max-w-5xl px-4 pt-5 pb-24 md:px-8 md:py-8">
+        <main className="mx-auto max-w-5xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-24 md:px-8 md:pt-8 md:pb-8">
           {children}
         </main>
       </div>

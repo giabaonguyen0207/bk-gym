@@ -49,6 +49,12 @@ describe('TodayTab', () => {
     expect(screen.getByText(/Giai đoạn 1/i)).toBeInTheDocument();
     expect(screen.getByText(/Tuần 1\/52/i)).toBeInTheDocument();
     expect(screen.getByText('Full Body A')).toBeInTheDocument();
+    expect(
+      screen.getByText('Squat tạ đòn (Barbell Back Squat)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Đẩy ngực ngang tạ đòn (Barbell Bench Press)'),
+    ).toBeInTheDocument();
 
     const startBtn = screen.getByRole('button', { name: /Bắt đầu tập/i });
     await user.click(startBtn);
@@ -192,6 +198,9 @@ describe('Layout', () => {
     );
 
     expect(screen.getByText('Nội dung chính')).toBeInTheDocument();
+    expect(screen.getByRole('main').className).toContain(
+      'env(safe-area-inset-top',
+    );
     const desktopNav = screen.getByRole('navigation', {
       name: 'Điều hướng chính',
     });
