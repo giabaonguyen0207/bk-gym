@@ -137,6 +137,19 @@ function computeCompoundPrs(workoutHistory: WorkoutRecord[]): Array<{
   });
 }
 
+function isValidTimeHhMm(value: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) return false;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}
+
+type NoticeState = {
+  tone: 'success' | 'error';
+  text: string;
+} | null;
+
 function readFileAsText(file: File): Promise<string> {
   if (typeof file.text === 'function') {
     return file.text();
@@ -185,7 +198,7 @@ export function ProgressTab() {
   const [waterTargetMl, setWaterTargetMl] = useState(
     String(profile.waterTargetMl),
   );
-  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<NoticeState>(null);
 
   // Manual macro override form state
   const [overrideCalories, setOverrideCalories] = useState(
@@ -207,7 +220,7 @@ export function ProgressTab() {
     schedule.defaultStartTime,
   );
   const [defaultEndTime, setDefaultEndTime] = useState(schedule.defaultEndTime);
-  const [timeNotice, setTimeNotice] = useState<string | null>(null);
+  const [timeNotice, setTimeNotice] = useState<NoticeState>(null);
 
   // Backup import / reset states
   const [importError, setImportError] = useState<string | null>(null);
@@ -215,7 +228,7 @@ export function ProgressTab() {
   const [pendingBackup, setPendingBackup] = useState<AppState | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
-  // Keep form inputs in sync when state changes via backup import / reset
+  // Keep profile form inputs in sync only when their persisted primitive fields change
   useEffect(() => {
     setBirthYear(String(profile.birthYear));
     setHeightCm(String(profile.heightCm));
@@ -223,11 +236,27 @@ export function ProgressTab() {
     setTargetWeightKg(String(profile.targetWeightKg));
     setStartDate(profile.startDate);
     setWaterTargetMl(String(profile.waterTargetMl));
+  }, [
+    profile.birthYear,
+    profile.heightCm,
+    profile.startWeightKg,
+    profile.targetWeightKg,
+    profile.startDate,
+    profile.waterTargetMl,
+  ]);
+
+  // Keep manual macro inputs in sync only when persisted macro override values change
+  useEffect(() => {
     setOverrideCalories(String(profile.manualMacroOverride.calories));
     setOverrideProtein(String(profile.manualMacroOverride.proteinG));
     setOverrideCarbs(String(profile.manualMacroOverride.carbsG));
     setOverrideFat(String(profile.manualMacroOverride.fatG));
-  }, [profile]);
+  }, [
+    profile.manualMacroOverride.calories,
+    profile.manualMacroOverride.proteinG,
+    profile.manualMacroOverride.carbsG,
+    profile.manualMacroOverride.fatG,
+  ]);
 
   useEffect(() => {
     setDefaultStartTime(schedule.defaultStartTime);
@@ -285,12 +314,19 @@ export function ProgressTab() {
       nextHeightCm > 230 ||
       !Number.isFinite(nextStartWeight) ||
       nextStartWeight < 25 ||
+      nextStartWeight > 250 ||
+      !Number.isFinite(nextTargetWeight) ||
       nextTargetWeight < 25 ||
+      nextTargetWeight > 250 ||
       !Number.isFinite(nextWaterTarget) ||
       nextWaterTarget < 500 ||
+      nextWaterTarget > 10000 ||
       !startDate
     ) {
-      setProfileNotice('Vui lòng kiểm tra lại thông số hợp lệ trước khi lưu.');
+      setProfileNotice({
+        tone: 'error',
+        text: 'Vui lòng kiểm tra lại thông số hợp lệ trước khi lưu.',
+      });
       return;
     }
 
@@ -306,7 +342,10 @@ export function ProgressTab() {
       startDate,
       waterTargetMl: Math.round(nextWaterTarget),
     });
-    setProfileNotice('Đã lưu thông tin hồ sơ.');
+    setProfileNotice({
+      tone: 'success',
+      text: 'Đã lưu thông tin hồ sơ.',
+    });
   };
 
   const handleSaveManualMacros = () => {
@@ -478,11 +517,16 @@ export function ProgressTab() {
 
                 <button
                   type="button"
+                  disabled={isActive}
                   aria-pressed={isActive}
-                  onClick={() => actions.setPhase(num, true)}
+                  onClick={() => {
+                    if (!isActive) {
+                      actions.setPhase(num, true);
+                    }
+                  }}
                   className={`min-h-[44px] w-full rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                     isActive
-                      ? 'border-emerald-500 bg-emerald-600 text-white'
+                      ? 'border-emerald-500 bg-emerald-600 text-white cursor-default'
                       : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400'
                   }`}
                 >
@@ -911,8 +955,15 @@ export function ProgressTab() {
               Lưu hồ sơ
             </button>
             {profileNotice && (
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                {profileNotice}
+              <span
+                role={profileNotice.tone === 'error' ? 'alert' : undefined}
+                className={`text-xs font-medium ${
+                  profileNotice.tone === 'error'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {profileNotice.text}
               </span>
             )}
           </div>
@@ -1058,8 +1109,20 @@ export function ProgressTab() {
             <button
               type="button"
               onClick={() => {
-                actions.applyTimeToAllSlots(defaultStartTime, defaultEndTime);
-                setTimeNotice('Đã áp dụng khung giờ cho tất cả các buổi tập.');
+                const start = defaultStartTime.trim();
+                const end = defaultEndTime.trim();
+                if (!isValidTimeHhMm(start) || !isValidTimeHhMm(end) || start >= end) {
+                  setTimeNotice({
+                    tone: 'error',
+                    text: 'Khung giờ không hợp lệ. Giờ kết thúc phải sau giờ bắt đầu.',
+                  });
+                  return;
+                }
+                actions.applyTimeToAllSlots(start, end);
+                setTimeNotice({
+                  tone: 'success',
+                  text: 'Đã áp dụng khung giờ cho tất cả các buổi tập.',
+                });
               }}
               className="min-h-[44px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
             >
@@ -1067,8 +1130,15 @@ export function ProgressTab() {
             </button>
           </div>
           {timeNotice && (
-            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              {timeNotice}
+            <p
+              role={timeNotice.tone === 'error' ? 'alert' : undefined}
+              className={`text-xs font-medium ${
+                timeNotice.tone === 'error'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {timeNotice.text}
             </p>
           )}
         </div>

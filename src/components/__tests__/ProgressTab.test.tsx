@@ -289,6 +289,96 @@ describe('ProgressTab', () => {
       '2700 kcal',
     );
   });
+
+  it('disables active phase button so clicking it cannot overwrite customized weekly schedule', async () => {
+    const user = userEvent.setup();
+    const seeded = createInitialState('2026-12-21');
+    // User is in Phase 1 (defaultSessions=3), but customized to 5 sessions/week with custom weekday
+    seeded.schedule.sessionsPerWeek = 5;
+    seeded.schedule.weeklySlots = [
+      {
+        id: 'custom_1',
+        weekday: 2,
+        templateId: 'ul5_upper',
+        startTime: '18:30',
+        endTime: '19:30',
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+
+    renderProgressTab();
+
+    const activePhaseBtn = screen.getByRole('button', {
+      name: /Đang ở giai đoạn 1/i,
+    });
+    expect(activePhaseBtn).toBeDisabled();
+
+    await user.click(activePhaseBtn);
+    const stored = readStoredState();
+    expect(stored.schedule.sessionsPerWeek).toBe(5);
+    expect(stored.schedule.weeklySlots).toEqual(seeded.schedule.weeklySlots);
+  });
+
+  it('preserves unsaved profile and manual macro draft edits when toggling goalMode or manualMacroOverride', async () => {
+    const user = userEvent.setup();
+    renderProgressTab();
+
+    const heightInput = screen.getByLabelText(/Chiều cao \(cm\)/i);
+    await user.clear(heightInput);
+    await user.type(heightInput, '172');
+
+    // Toggle manualMacroOverride on -> must NOT clobber unsaved heightCm draft
+    await user.click(
+      screen.getByRole('switch', { name: /Tự chỉnh Macro thủ công/i }),
+    );
+    expect(heightInput).toHaveValue(172);
+
+    // Edit manual macro calories draft, then switch goalMode -> neither draft should be wiped
+    const calInput = screen.getByLabelText(/Calo mục tiêu \(kcal\)/i);
+    await user.clear(calInput);
+    await user.type(calInput, '2650');
+
+    await user.click(screen.getByRole('button', { name: /Mini-Cut/i }));
+    expect(heightInput).toHaveValue(172);
+    expect(calInput).toHaveValue(2650);
+  });
+
+  it('shows error-styled notice and preserves targetWeightKg when blank or invalid', async () => {
+    const user = userEvent.setup();
+    renderProgressTab();
+
+    const targetWeightInput = screen.getByLabelText(/Cân nặng mục tiêu \(kg\)/i);
+    await user.clear(targetWeightInput);
+    await user.click(screen.getByRole('button', { name: /Lưu hồ sơ/i }));
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/thông số hợp lệ/i);
+    expect(alert.className).toContain('text-rose-');
+    expect(readStoredState().profile.targetWeightKg).toBe(63);
+  });
+
+  it('rejects invalid default workout hours (end <= start) with error notice without modifying schedule', async () => {
+    const user = userEvent.setup();
+    renderProgressTab();
+
+    const startInput = screen.getByLabelText(/Giờ bắt đầu mặc định \(Tiến độ\)/i);
+    const endInput = screen.getByLabelText(/Giờ kết thúc mặc định \(Tiến độ\)/i);
+    fireEvent.change(startInput, { target: { value: '19:00' } });
+    fireEvent.change(endInput, { target: { value: '18:00' } });
+
+    await user.click(
+      screen.getByRole('button', { name: /Áp dụng khung giờ cho lịch tuần/i }),
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Giờ kết thúc phải sau giờ bắt đầu/i);
+    expect(alert.className).toContain('text-rose-');
+
+    const stored = readStoredState();
+    expect(stored.schedule.defaultStartTime).toBe('17:00');
+    expect(stored.schedule.defaultEndTime).toBe('18:00');
+    expect(stored.schedule.weeklySlots[0].startTime).toBe('17:00');
+  });
 });
 
 describe('App full integration', () => {
