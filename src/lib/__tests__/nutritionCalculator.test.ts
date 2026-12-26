@@ -14,6 +14,7 @@ import {
   getCurrentWeekNumber,
   getIsoWeekMonday,
   getWeekday,
+  isValidLocalDateString,
   parseLocalDate,
   toLocalDateString,
 } from '../dateUtils';
@@ -83,6 +84,23 @@ describe('dateUtils', () => {
     expect(getCurrentWeekNumber('2026-12-21', '2026-12-26')).toBe(1);
     expect(getCurrentWeekNumber('2026-12-21', '2026-12-28')).toBe(2);
     expect(getCurrentWeekNumber('2026-12-21', '2026-12-18')).toBe(1);
+  });
+
+  it('validates strict YYYY-MM-DD format and rejects rolled-over or malformed dates', () => {
+    expect(isValidLocalDateString('2026-12-26')).toBe(true);
+    expect(isValidLocalDateString('2024-02-29')).toBe(true);
+    expect(isValidLocalDateString('2026-02-30')).toBe(false);
+    expect(isValidLocalDateString('2026-02-29')).toBe(false);
+    expect(isValidLocalDateString('2026-04-31')).toBe(false);
+    expect(isValidLocalDateString('2026-13-01')).toBe(false);
+    expect(isValidLocalDateString('2026-12- ')).toBe(false);
+    expect(isValidLocalDateString('2026-1-5')).toBe(false);
+    expect(isValidLocalDateString('0026-01-01')).toBe(false);
+    expect(isValidLocalDateString(null)).toBe(false);
+
+    expect(() => parseLocalDate('2026-02-30')).toThrow();
+    expect(() => parseLocalDate('2026-12- ')).toThrow();
+    expect(() => parseLocalDate('2026-1-5')).toThrow();
   });
 });
 
@@ -275,6 +293,26 @@ describe('nutritionCalculator', () => {
         proteinOf(rankedLunch[i].itemIds),
       );
     }
+  });
+
+  it('ranks outside meal templates by protein density when status is low_protein_high_cal', () => {
+    const targets = { calories: 2480, proteinG: 105, carbsG: 360, fatG: 69 };
+    const lowProteinHighCal = evaluateDailyNutrition(
+      { calories: 2400, proteinG: 60, carbsG: 380, fatG: 70 },
+      targets,
+    );
+    expect(lowProteinHighCal.status).toBe('low_protein_high_cal');
+
+    const rankedLunch = rankOutsideMealTemplates(
+      MEAL_TEMPLATES,
+      FOODS_BY_ID,
+      'lunch',
+      lowProteinHighCal,
+    );
+    // Cơm ức gà áp chảo + 1 chuối (45.3g / 595 kcal ≈ 0.076) must outrank
+    // Cơm gà xé thêm thịt + Sữa chua (51g / 705 kcal ≈ 0.072)
+    expect(rankedLunch[0].id).toBe('tpl_lunch_com_uc_ga');
+    expect(rankedLunch[1].id).toBe('tpl_lunch_com_ga_xe');
   });
 
   it('composes a home meal from rice bowls, sized savory dish, and soup/veg', () => {

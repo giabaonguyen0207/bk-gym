@@ -107,6 +107,9 @@ export function useBrowserReminders(
       }
 
       const timeoutId = window.setTimeout(() => {
+        if (Date.now() >= startMs) {
+          return;
+        }
         if (firedKeysRef.current.has(dedupKey)) {
           return;
         }

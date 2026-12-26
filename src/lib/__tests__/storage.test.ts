@@ -189,6 +189,124 @@ describe('storage', () => {
     );
   });
 
+  it('rejects invalid dates/keys, malformed workout exercises/sets, and out-of-range numbers', () => {
+    const base = createInitialState('2026-12-26');
+
+    const badCases: Array<(s: AppState) => void> = [
+      (s) => {
+        s.profile.startDate = '2026-02-30';
+      },
+      (s) => {
+        s.schedule.abAnchorWeekMonday = '2026-12- ';
+      },
+      (s) => {
+        s.schedule.lastDeloadWeekMonday = '2026-04-31';
+      },
+      (s) => {
+        s.schedule.weeklyTargetsByWeek = { '2026-02-30': 3 };
+      },
+      (s) => {
+        s.schedule.weeklyTargetsByWeek = { '2026-12-21': 8 };
+      },
+      (s) => {
+        s.weightLogs = [{ date: '2026-02-30', weightKg: 55 }];
+      },
+      (s) => {
+        s.weightLogs = [{ date: '2026-12-26', weightKg: 0 }];
+      },
+      (s) => {
+        s.nutritionLogsByDate = { 'not-a-date': [makeNutritionEntry('e1')] };
+      },
+      (s) => {
+        s.nutritionLogsByDate = {
+          '2026-12-26': [{ ...makeNutritionEntry('e1'), multiplier: 25 }],
+        };
+      },
+      (s) => {
+        s.nutritionLogsByDate = {
+          '2026-12-26': [{ ...makeNutritionEntry('e1'), calories: -10 }],
+        };
+      },
+      (s) => {
+        s.dailyHabitsByDate = {
+          '2026-13-01': { waterMl: 500, sleepHours: 7 },
+        };
+      },
+      (s) => {
+        s.profile.birthYear = 1850;
+      },
+      (s) => {
+        s.profile.heightCm = 0;
+      },
+      (s) => {
+        s.profile.waterTargetMl = 20000;
+      },
+      (s) => {
+        s.profile.manualMacroOverride.calories = 200;
+      },
+      (s) => {
+        s.profile.manualMacroOverride.proteinG = 1500;
+      },
+      (s) => {
+        s.workoutHistory = [
+          {
+            ...makeWorkout('w1', '2026-02-30'),
+          },
+        ];
+      },
+      (s) => {
+        s.workoutHistory = [
+          {
+            ...makeWorkout('w1'),
+            exercises: [
+              {
+                exerciseId: 'barbell_squat',
+                exerciseName: 'Squat',
+                sets: [{ setNumber: 1, weightKg: -5, reps: 8, done: true }],
+              },
+            ],
+          },
+        ];
+      },
+      (s) => {
+        s.workoutHistory = [
+          {
+            ...makeWorkout('w1'),
+            exercises: [
+              {
+                exerciseId: '',
+                exerciseName: 'Squat',
+                sets: [],
+              },
+            ],
+          },
+        ];
+      },
+    ];
+
+    for (const mutate of badCases) {
+      const candidate = structuredClone(base);
+      mutate(candidate);
+      expect(validateAndParseBackup(JSON.stringify(candidate)).ok).toBe(false);
+    }
+
+    // Valid deep workout record passes
+    const validDeep = structuredClone(base);
+    validDeep.workoutHistory = [
+      {
+        ...makeWorkout('w_ok'),
+        exercises: [
+          {
+            exerciseId: 'barbell_squat',
+            exerciseName: 'Squat tạ đòn',
+            sets: [{ setNumber: 1, weightKg: 60, reps: 8, done: true }],
+          },
+        ],
+      },
+    ];
+    expect(validateAndParseBackup(JSON.stringify(validDeep)).ok).toBe(true);
+  });
+
   it('syncs latest weight by date (not array tail) and falls back to startWeightKg when empty', () => {
     const baseProfile: UserProfile = createInitialState('2026-12-26').profile;
 
@@ -401,5 +519,37 @@ describe('AppStateContext', () => {
     render(createElement(AppStateProvider, null, createElement(Probe)));
 
     expect(screen.getByTestId('flag').textContent).toBe('true');
+  });
+
+  it('refreshes todayStr reactively across midnight via visibilitychange and timeout', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 26, 23, 59, 0));
+
+    function Probe() {
+      const { todayStr } = useAppState();
+      return createElement('span', { 'data-testid': 'today-live' }, todayStr);
+    }
+
+    render(createElement(AppStateProvider, null, createElement(Probe)));
+    expect(screen.getByTestId('today-live').textContent).toBe('2026-12-26');
+
+    // Midnight timeout advances todayStr automatically
+    act(() => {
+      vi.advanceTimersByTime(62_000);
+    });
+    expect(screen.getByTestId('today-live').textContent).toBe('2026-12-27');
+
+    // Visibility wake refreshes todayStr immediately if clock jumped
+    vi.setSystemTime(new Date(2026, 11, 28, 8, 0, 0));
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true,
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByTestId('today-live').textContent).toBe('2026-12-28');
+
+    vi.useRealTimers();
   });
 });

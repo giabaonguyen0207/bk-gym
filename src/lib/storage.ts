@@ -12,7 +12,11 @@ import {
   type UserProfile,
   type WeightLog,
 } from '../types/domain';
-import { getIsoWeekMonday, toLocalDateString } from './dateUtils';
+import {
+  getIsoWeekMonday,
+  isValidLocalDateString,
+  toLocalDateString,
+} from './dateUtils';
 import { buildWeeklySlots } from './scheduleEngine';
 
 const VALID_DAY_MODES = new Set<DayFilterMode>([
@@ -66,8 +70,46 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function isNumberInRange(
+  value: unknown,
+  min: number,
+  max: number,
+): value is number {
+  return isFiniteNumber(value) && value >= min && value <= max;
+}
+
+function isPositiveNumberInRange(
+  value: unknown,
+  max: number,
+): value is number {
+  return isFiniteNumber(value) && value > 0 && value <= max;
+}
+
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
+}
+
+function isValidCompletedSet(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  return (
+    Number.isInteger(value.setNumber) &&
+    (value.setNumber as number) >= 1 &&
+    isFiniteNumber(value.weightKg) &&
+    value.weightKg >= 0 &&
+    isFiniteNumber(value.reps) &&
+    value.reps >= 0 &&
+    typeof value.done === 'boolean'
+  );
+}
+
+function isValidWorkoutExercise(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  return (
+    isNonEmptyString(value.exerciseId) &&
+    typeof value.exerciseName === 'string' &&
+    Array.isArray(value.sets) &&
+    value.sets.every(isValidCompletedSet)
+  );
 }
 
 function isValidWeeklySlot(value: unknown): boolean {
@@ -86,13 +128,13 @@ function isValidWeeklySlot(value: unknown): boolean {
 function isValidProfile(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
   if (
-    !isFiniteNumber(value.birthYear) ||
-    !isFiniteNumber(value.heightCm) ||
-    !isFiniteNumber(value.startWeightKg) ||
-    !isFiniteNumber(value.currentWeightKg) ||
-    !isFiniteNumber(value.targetWeightKg) ||
-    !isFiniteNumber(value.waterTargetMl) ||
-    !isNonEmptyString(value.startDate)
+    !isNumberInRange(value.birthYear, 1900, 2100) ||
+    !isPositiveNumberInRange(value.heightCm, 300) ||
+    !isPositiveNumberInRange(value.startWeightKg, 300) ||
+    !isPositiveNumberInRange(value.currentWeightKg, 300) ||
+    !isPositiveNumberInRange(value.targetWeightKg, 300) ||
+    !isPositiveNumberInRange(value.waterTargetMl, 15000) ||
+    !isValidLocalDateString(value.startDate)
   ) {
     return false;
   }
@@ -106,10 +148,10 @@ function isValidProfile(value: unknown): boolean {
   if (!isPlainObject(override)) return false;
   return (
     typeof override.enabled === 'boolean' &&
-    isFiniteNumber(override.calories) &&
-    isFiniteNumber(override.proteinG) &&
-    isFiniteNumber(override.carbsG) &&
-    isFiniteNumber(override.fatG)
+    isNumberInRange(override.calories, 500, 10000) &&
+    isNumberInRange(override.proteinG, 0, 1000) &&
+    isNumberInRange(override.carbsG, 0, 1000) &&
+    isNumberInRange(override.fatG, 0, 1000)
   );
 }
 
@@ -129,13 +171,13 @@ function isValidSchedule(value: unknown): boolean {
   if (
     typeof value.defaultStartTime !== 'string' ||
     typeof value.defaultEndTime !== 'string' ||
-    !isNonEmptyString(value.abAnchorWeekMonday)
+    !isValidLocalDateString(value.abAnchorWeekMonday)
   ) {
     return false;
   }
   if (
     value.lastDeloadWeekMonday !== null &&
-    typeof value.lastDeloadWeekMonday !== 'string'
+    !isValidLocalDateString(value.lastDeloadWeekMonday)
   ) {
     return false;
   }
@@ -153,19 +195,28 @@ function isValidSchedule(value: unknown): boolean {
     return false;
   }
   if (!isPlainObject(value.weeklyTargetsByWeek)) return false;
-  return Object.values(value.weeklyTargetsByWeek).every(isFiniteNumber);
+  return Object.entries(value.weeklyTargetsByWeek).every(
+    ([dateKey, target]) =>
+      isValidLocalDateString(dateKey) &&
+      Number.isInteger(target) &&
+      (target as number) >= 1 &&
+      (target as number) <= 7,
+  );
 }
 
 function isValidWorkoutRecord(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
   return (
     isNonEmptyString(value.id) &&
-    isNonEmptyString(value.date) &&
+    isValidLocalDateString(value.date) &&
     isNonEmptyString(value.templateId) &&
     typeof value.title === 'string' &&
     isFiniteNumber(value.durationMinutes) &&
+    value.durationMinutes >= 0 &&
     isFiniteNumber(value.totalVolumeKg) &&
+    value.totalVolumeKg >= 0 &&
     Array.isArray(value.exercises) &&
+    value.exercises.every(isValidWorkoutExercise) &&
     typeof value.completedAt === 'string'
   );
 }
@@ -179,11 +230,11 @@ function isValidNutritionEntry(value: unknown): boolean {
     typeof value.servingLabel === 'string' &&
     VALID_MEAL_SLOTS.has(value.slot as MealSlotId) &&
     VALID_FOOD_CONTEXTS.has(value.context as FoodContext) &&
-    isFiniteNumber(value.multiplier) &&
-    isFiniteNumber(value.calories) &&
-    isFiniteNumber(value.proteinG) &&
-    isFiniteNumber(value.carbsG) &&
-    isFiniteNumber(value.fatG) &&
+    isPositiveNumberInRange(value.multiplier, 20) &&
+    isNumberInRange(value.calories, 0, 50000) &&
+    isNumberInRange(value.proteinG, 0, 50000) &&
+    isNumberInRange(value.carbsG, 0, 50000) &&
+    isNumberInRange(value.fatG, 0, 50000) &&
     typeof value.loggedAt === 'string'
   );
 }
@@ -196,24 +247,28 @@ function isValidFoodItem(value: unknown): boolean {
     typeof value.servingLabel === 'string' &&
     VALID_FOOD_ROLES.has(value.role as FoodRole) &&
     VALID_FOOD_CONTEXTS.has(value.context as FoodContext) &&
-    isFiniteNumber(value.calories) &&
-    isFiniteNumber(value.proteinG) &&
-    isFiniteNumber(value.carbsG) &&
-    isFiniteNumber(value.fatG) &&
+    isNumberInRange(value.calories, 0, 50000) &&
+    isNumberInRange(value.proteinG, 0, 50000) &&
+    isNumberInRange(value.carbsG, 0, 50000) &&
+    isNumberInRange(value.fatG, 0, 50000) &&
     typeof value.muscleNote === 'string'
   );
 }
 
 function isValidWeightLog(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
-  return isNonEmptyString(value.date) && isFiniteNumber(value.weightKg);
+  return (
+    isValidLocalDateString(value.date) &&
+    isPositiveNumberInRange(value.weightKg, 300)
+  );
 }
 
 function isValidDailyHabits(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
   return (
     isFiniteNumber(value.waterMl) &&
-    (value.sleepHours === null || isFiniteNumber(value.sleepHours))
+    value.waterMl >= 0 &&
+    (value.sleepHours === null || isNumberInRange(value.sleepHours, 0, 24))
   );
 }
 
@@ -328,8 +383,11 @@ export function validateAndParseBackup(
 
   if (
     !isPlainObject(parsed.nutritionLogsByDate) ||
-    !Object.values(parsed.nutritionLogsByDate).every(
-      (entries) => Array.isArray(entries) && entries.every(isValidNutritionEntry),
+    !Object.entries(parsed.nutritionLogsByDate).every(
+      ([dateKey, entries]) =>
+        isValidLocalDateString(dateKey) &&
+        Array.isArray(entries) &&
+        entries.every(isValidNutritionEntry),
     )
   ) {
     return {
@@ -360,7 +418,10 @@ export function validateAndParseBackup(
 
   if (
     !isPlainObject(parsed.dailyHabitsByDate) ||
-    !Object.values(parsed.dailyHabitsByDate).every(isValidDailyHabits)
+    !Object.entries(parsed.dailyHabitsByDate).every(
+      ([dateKey, habits]) =>
+        isValidLocalDateString(dateKey) && isValidDailyHabits(habits),
+    )
   ) {
     return {
       ok: false,

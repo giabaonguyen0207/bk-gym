@@ -255,6 +255,17 @@ export function rankOutsideMealTemplates(
     const macrosA = sumTemplateMacros(a, foodsById);
     const macrosB = sumTemplateMacros(b, foodsById);
 
+    if (evaluation.status === 'low_protein_high_cal') {
+      const densityA =
+        macrosA.calories > 0 ? macrosA.proteinG / macrosA.calories : 0;
+      const densityB =
+        macrosB.calories > 0 ? macrosB.proteinG / macrosB.calories : 0;
+      if (densityB !== densityA) {
+        return densityB - densityA;
+      }
+      return macrosB.proteinG - macrosA.proteinG;
+    }
+
     if (evaluation.deficit.proteinG > 0) {
       if (macrosB.proteinG !== macrosA.proteinG) {
         return macrosB.proteinG - macrosA.proteinG;

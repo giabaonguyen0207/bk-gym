@@ -34,6 +34,15 @@ const ICS_WEEKDAYS: Record<Weekday, string> = {
 
 const utf8Encoder = new TextEncoder();
 
+/** Returns true when value is a strict 24-hour HH:MM string (00:00..23:59). */
+export function isValidTimeHhMm(value: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(value.trim());
+  if (!match) return false;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}
+
 function parseTimeMinutes(value: string): number {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!match) {

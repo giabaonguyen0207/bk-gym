@@ -19,10 +19,10 @@ export function unlockAudio(): void {
     if (!AudioCtx) {
       return;
     }
-    if (!audioContext) {
+    if (!audioContext || audioContext.state === 'closed') {
       audioContext = new AudioCtx();
     }
-    if (audioContext.state === 'suspended') {
+    if (audioContext.state !== 'running') {
       void audioContext.resume().catch(() => {});
     }
   } catch {
@@ -72,12 +72,12 @@ export function playRestCompleteChime(): void {
     // Ignore vibration errors on unsupported devices
   }
 
-  if (!audioContext) {
+  if (!audioContext || audioContext.state === 'closed') {
     return;
   }
 
   try {
-    if (audioContext.state === 'suspended') {
+    if (audioContext.state !== 'running') {
       void audioContext.resume().catch(() => {});
     }
     const now = audioContext.currentTime;

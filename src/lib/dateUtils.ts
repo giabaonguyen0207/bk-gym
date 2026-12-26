@@ -10,22 +10,37 @@ export function toLocalDateString(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+const LOCAL_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Returns true when value is a strict YYYY-MM-DD string representing a real calendar date. */
+export function isValidLocalDateString(value: unknown): value is string {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const match = LOCAL_DATE_REGEX.exec(value);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
 /** Parses a YYYY-MM-DD string into a Date at local midnight. */
 export function parseLocalDate(dateStr: string): Date {
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) {
+  if (!isValidLocalDateString(dateStr)) {
     throw new Error(`Invalid local date string: "${dateStr}"`);
   }
-  const year = Number(parts[0]);
-  const month = Number(parts[1]);
-  const day = Number(parts[2]);
-  if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(month) ||
-    !Number.isInteger(day)
-  ) {
-    throw new Error(`Invalid local date string: "${dateStr}"`);
-  }
+  const match = LOCAL_DATE_REGEX.exec(dateStr)!;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
   return new Date(year, month - 1, day);
 }
 

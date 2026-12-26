@@ -88,7 +88,40 @@ const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 /** Provides persisted AppState, derived daily targets, and typed mutation actions. */
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const todayStr = toLocalDateString(new Date());
+  const [todayStr, setTodayStr] = useState<string>(() =>
+    toLocalDateString(new Date()),
+  );
+
+  useEffect(() => {
+    const refreshToday = () => {
+      const next = toLocalDateString(new Date());
+      setTodayStr((prev) => (prev === next ? prev : next));
+    };
+
+    const now = new Date();
+    const nextMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+      0,
+      0,
+      1,
+    );
+    const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+    const timeoutId = window.setTimeout(refreshToday, delayMs);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshToday();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [todayStr]);
 
   const [{ initialState, initialRecovered }] = useState(() => {
     const loaded = loadState(undefined, toLocalDateString(new Date()));
