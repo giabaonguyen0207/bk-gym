@@ -26,10 +26,12 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function Layout({
   activeTab,
   onChangeTab,
+  hideMobileNav = false,
   children,
 }: {
   activeTab: TabId;
   onChangeTab: (tab: TabId) => void;
+  hideMobileNav?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -81,39 +83,45 @@ export function Layout({
 
       {/* Main Content Container */}
       <div className="md:pl-64">
-        <main className="mx-auto max-w-5xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-24 md:px-8 md:pt-8 md:pb-8">
+        <main
+          className={`mx-auto max-w-5xl px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] ${
+            hideMobileNav ? 'pb-8' : 'pb-24'
+          } md:px-8 md:pt-8 md:pb-8`}
+        >
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Điều hướng di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur pb-safe"
-      >
-        <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChangeTab(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`tap-target flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors ${
-                  isActive
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {!hideMobileNav && (
+        <nav
+          aria-label="Điều hướng di động"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur pb-safe"
+        >
+          <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChangeTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`tap-target flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
