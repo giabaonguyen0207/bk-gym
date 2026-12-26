@@ -368,7 +368,7 @@ export function NutritionTab() {
     const parseMacroInput = (raw: string): number | null => {
       if (raw.trim() === '') return 0;
       const num = Number(raw);
-      if (!Number.isFinite(num) || num < 0) return null;
+      if (!Number.isFinite(num) || num < 0 || num > 50000) return null;
       return num;
     };
 
@@ -383,7 +383,7 @@ export function NutritionTab() {
       fatG === null
     ) {
       setCustomFormError(
-        'Vui lòng nhập các chỉ số macro hợp lệ (>= 0).',
+        'Vui lòng nhập các chỉ số macro hợp lệ (0–50.000).',
       );
       return;
     }

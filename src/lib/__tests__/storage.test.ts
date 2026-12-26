@@ -305,6 +305,15 @@ describe('storage', () => {
       },
     ];
     expect(validateAndParseBackup(JSON.stringify(validDeep)).ok).toBe(true);
+
+    // manualMacroOverride.carbsG matches ProgressTab upper bound (0..1500)
+    const validMaxCarbs = structuredClone(base);
+    validMaxCarbs.profile.manualMacroOverride.carbsG = 1500;
+    expect(validateAndParseBackup(JSON.stringify(validMaxCarbs)).ok).toBe(true);
+
+    const overMaxCarbs = structuredClone(base);
+    overMaxCarbs.profile.manualMacroOverride.carbsG = 1501;
+    expect(validateAndParseBackup(JSON.stringify(overMaxCarbs)).ok).toBe(false);
   });
 
   it('syncs latest weight by date (not array tail) and falls back to startWeightKg when empty', () => {

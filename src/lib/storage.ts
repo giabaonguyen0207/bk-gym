@@ -150,7 +150,7 @@ function isValidProfile(value: unknown): boolean {
     typeof override.enabled === 'boolean' &&
     isNumberInRange(override.calories, 500, 10000) &&
     isNumberInRange(override.proteinG, 0, 1000) &&
-    isNumberInRange(override.carbsG, 0, 1000) &&
+    isNumberInRange(override.carbsG, 0, 1500) &&
     isNumberInRange(override.fatG, 0, 1000)
   );
 }
