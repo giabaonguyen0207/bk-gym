@@ -1,6 +1,8 @@
 import {
+  AlarmClock,
   ArrowRight,
   CheckCircle2,
+  ClipboardCheck,
   Droplets,
   Dumbbell,
   Flame,
@@ -10,6 +12,7 @@ import {
   Sparkles,
   Utensils,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import {
   EXERCISES_BY_ID,
@@ -17,6 +20,12 @@ import {
   WORKOUT_TEMPLATES_BY_ID,
 } from '../data/exercises';
 import { FOODS } from '../data/foods';
+import {
+  evaluateEndOfDay,
+  isValidTimeHhMm,
+  recommendSleepSchedule,
+  type EndOfDayPillarStatus,
+} from '../lib/dailyWellness';
 import { getCurrentWeekNumber } from '../lib/dateUtils';
 import {
   evaluateDailyNutrition,
@@ -41,6 +50,29 @@ const STATUS_BADGE_CLASSES: Record<NutritionStatus, string> = {
     'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
   over: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
 };
+
+const PILLAR_STATUS_BADGE: Record<
+  EndOfDayPillarStatus,
+  { label: string; className: string }
+> = {
+  pass: {
+    label: 'Đạt',
+    className:
+      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+  },
+  partial: {
+    label: 'Gần đạt',
+    className:
+      'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
+  },
+  miss: {
+    label: 'Chưa đạt',
+    className:
+      'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35',
+  },
+};
+
+const WAKE_TIME_PRESETS = ['06:00', '06:30', '07:00'] as const;
 
 const RECOVERY_CHECKLIST = [
   'Ngủ đủ 7–8 tiếng để cơ bắp tái tạo và phục hồi hệ thần kinh.',
@@ -193,6 +225,7 @@ export function TodayTab({
   onNavigateTab: (tab: TabId) => void;
 }) {
   const { state, todayStr, macroTargets, actions } = useAppState();
+  const [viewMode, setViewMode] = useState<'overview' | 'review'>('overview');
   const {
     schedule,
     profile,
@@ -248,6 +281,33 @@ export function TodayTab({
   );
   const isLowSleep = habits.sleepHours !== null && habits.sleepHours < 6;
 
+  const sleepSchedule = recommendSleepSchedule({
+    wakeTime: profile.targetWakeTime,
+    isWorkoutDay: Boolean(resolvedWorkout),
+    workoutEndTime: resolvedWorkout?.slot.endTime ?? null,
+    examWeekMode: schedule.examWeekMode,
+  });
+
+  const endOfDay = evaluateEndOfDay({
+    nutritionEvaluation: evaluation,
+    totals,
+    targets: macroTargets,
+    habits,
+    waterTargetMl: waterTarget,
+    isWorkoutDay: Boolean(resolvedWorkout),
+    workoutCompleted: completedToday,
+    sleepSchedule,
+  });
+
+  const reviewScoreAccent =
+    endOfDay.grade === 'excellent'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : endOfDay.grade === 'good'
+        ? 'text-amber-600 dark:text-amber-400'
+        : endOfDay.grade === 'fair'
+          ? 'text-orange-600 dark:text-orange-400'
+          : 'text-rose-600 dark:text-rose-400';
+
   return (
     <div className="space-y-5">
       {/* Athletic Hero Header & Bento KPI Strip */}
@@ -282,6 +342,63 @@ export function TodayTab({
             <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
               {phaseDef.title} • {phaseDef.repRestNote}
             </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Chế độ xem trong ngày"
+            className="flex w-full gap-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-[#0D1424] p-1 sm:w-auto sm:min-w-[316px]"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === 'overview'}
+              onClick={() => setViewMode('overview')}
+              className={`min-h-[44px] shrink-0 whitespace-nowrap cursor-pointer rounded-lg px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
+                viewMode === 'overview'
+                  ? 'bg-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Tổng quan
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === 'review'}
+              onClick={() => setViewMode('review')}
+              className={`inline-flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
+                viewMode === 'review'
+                  ? 'bg-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {habits.dayReviewDone ? (
+                <CheckCircle2
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    viewMode === 'review'
+                      ? 'text-slate-950'
+                      : 'text-emerald-500'
+                  }`}
+                  aria-hidden={true}
+                />
+              ) : (
+                <ClipboardCheck
+                  className="h-3.5 w-3.5 shrink-0"
+                  aria-hidden={true}
+                />
+              )}
+              <span className="truncate whitespace-nowrap">
+                Đánh giá cuối ngày
+              </span>
+              <span
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                  viewMode === 'review'
+                    ? 'bg-slate-950/15 text-slate-950'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {endOfDay.score}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -328,6 +445,238 @@ export function TodayTab({
         </div>
       </section>
 
+      {/* Focused End-of-Day Review View */}
+      {viewMode === 'review' ? (
+        <section
+          data-testid="end-of-day-review"
+          className="card-surface p-5 sm:p-6 space-y-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/35 bg-violet-500/15 px-3 py-1 text-xs font-bold text-violet-700 dark:text-violet-300">
+                  <ClipboardCheck className="h-3.5 w-3.5" aria-hidden={true} />
+                  Tổng kết hôm nay
+                </span>
+                <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                  {endOfDay.passedCount}/{endOfDay.totalPillars} tiêu chí đạt
+                </span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {endOfDay.headline}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="card-muted px-4 py-2 text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Điểm ngày
+                </p>
+                <p
+                  data-testid="end-of-day-score"
+                  className={`font-display text-3xl font-extrabold leading-none tabular-nums ${reviewScoreAccent}`}
+                >
+                  {endOfDay.score}/100
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('overview')}
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                Quay lại tổng quan
+              </button>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {endOfDay.pillars.map((pillar) => {
+              const badge = PILLAR_STATUS_BADGE[pillar.status];
+              return (
+                <div
+                  key={pillar.id}
+                  data-testid={`review-pillar-${pillar.id}`}
+                  className="card-muted flex flex-col justify-between gap-3 p-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {pillar.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
+                          {pillar.score}/{pillar.maxScore}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                      {pillar.summary}
+                    </p>
+                    {pillar.actionTip && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {pillar.actionTip}
+                      </p>
+                    )}
+                  </div>
+
+                  {pillar.id === 'nutrition' && pillar.status !== 'pass' && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('nutrition')}
+                      className="min-h-[44px] w-full cursor-pointer rounded-xl border border-orange-500/40 bg-orange-500/10 px-3 py-2 text-xs font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-500/20 transition-colors"
+                    >
+                      Bù nhanh ở tab Ăn uống
+                    </button>
+                  )}
+
+                  {pillar.id === 'sleep' && (
+                    <div className="space-y-2 border-t border-slate-200/80 dark:border-slate-800 pt-2.5">
+                      <p className="text-[11px] font-semibold text-violet-700 dark:text-violet-300 tabular-nums">
+                        Lên giường {sleepSchedule.idealBedtime} • Dậy{' '}
+                        {sleepSchedule.wakeTime}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[6, 7, 8].map((hrs) => (
+                          <button
+                            key={hrs}
+                            type="button"
+                            onClick={() => actions.setSleepHours(todayStr, hrs)}
+                            className={`min-h-[44px] min-w-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                              habits.sleepHours === hrs
+                                ? 'border-violet-500 bg-violet-500/20 text-violet-700 dark:text-violet-300'
+                                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {hrs}h
+                          </button>
+                        ))}
+                        <label className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span className="sr-only">
+                            Giờ dự kiến ngủ tối nay
+                          </span>
+                          <input
+                            type="time"
+                            aria-label="Giờ dự kiến ngủ tối nay"
+                            value={habits.bedtimeLogged ?? ''}
+                            onChange={(event) => {
+                              const val = event.target.value;
+                              if (val === '') {
+                                actions.setBedtimeLogged(todayStr, null);
+                              } else if (isValidTimeHhMm(val)) {
+                                actions.setBedtimeLogged(todayStr, val);
+                              }
+                            }}
+                            className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 dark:text-white"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {pillar.id === 'hydration' && pillar.status !== 'pass' && (
+                    <button
+                      type="button"
+                      onClick={() => actions.adjustWater(todayStr, 250)}
+                      className="min-h-[44px] w-full cursor-pointer rounded-xl bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400 transition-colors"
+                    >
+                      +250 ml nước ngay
+                    </button>
+                  )}
+
+                  {pillar.id === 'workout' &&
+                    Boolean(resolvedWorkout) &&
+                    !completedToday && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('schedule')}
+                        className="min-h-[44px] w-full cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        Xem lịch tập
+                      </button>
+                    )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
+                Làm tốt hôm nay
+              </h3>
+              {endOfDay.highlights.length > 0 ? (
+                <ul className="space-y-1.5 text-xs font-medium text-slate-800 dark:text-slate-100">
+                  {endOfDay.highlights.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden={true}
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  Hãy bắt đầu ghi 1–2 mục nhỏ (nước, giấc ngủ hoặc bữa ăn) để
+                  hoàn thiện ngày hôm nay.
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                Cần bù tối nay / Lưu ý ngày mai
+              </h3>
+              {endOfDay.actionItems.length > 0 ? (
+                <ul className="space-y-1.5 text-xs font-medium text-slate-800 dark:text-slate-100">
+                  {endOfDay.actionItems.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <ArrowRight
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-hidden={true}
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                  Tuyệt vời! Bạn đã đạt cả 4 tiêu chí — cứ giữ giờ đi ngủ{' '}
+                  {sleepSchedule.idealBedtime} để ngày mai tiếp tục sung sức.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {habits.bedtimeLogged
+                ? `Đã ghi giờ ngủ dự kiến tối nay: ${habits.bedtimeLogged}`
+                : `Gợi ý tối nay: thư giãn ${sleepSchedule.windDownTime} • lên giường ${sleepSchedule.idealBedtime}`}
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                actions.setDayReviewDone(todayStr, !habits.dayReviewDone)
+              }
+              className={`min-h-[46px] rounded-xl px-5 py-2.5 text-sm ${
+                habits.dayReviewDone ? 'btn-success' : 'btn-energy'
+              }`}
+            >
+              {habits.dayReviewDone
+                ? 'Đã chốt đánh giá hôm nay ✓'
+                : 'Xác nhận hoàn tất đánh giá hôm nay'}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
       {/* Phase Advance Banner */}
       {phasePrompt && (
         <section
@@ -772,8 +1121,163 @@ export function TodayTab({
               bài nặng để tránh quá tải và hồi phục tốt hơn.
             </div>
           )}
+
+          {/* Recommended Bedtime Schedule */}
+          <div
+            data-testid="sleep-recommendation"
+            className="space-y-3 border-t border-slate-200/80 dark:border-slate-800 pt-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                <AlarmClock
+                  className="h-4 w-4 text-violet-500"
+                  aria-hidden={true}
+                />
+                Đề xuất giờ ngủ tối nay
+              </span>
+              <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
+                Mục tiêu {sleepSchedule.targetSleepHours} giờ
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="card-muted p-2.5 text-center">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Nên lên giường
+                </p>
+                <p
+                  data-testid="recommended-bedtime"
+                  className="font-display mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-violet-600 dark:text-violet-400"
+                >
+                  {sleepSchedule.idealBedtime}
+                </p>
+              </div>
+              <div className="card-muted p-2.5 text-center">
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Muộn nhất
+                </p>
+                <p
+                  data-testid="latest-bedtime"
+                  className="font-display mt-0.5 text-2xl font-extrabold leading-none tabular-nums text-slate-900 dark:text-white"
+                >
+                  {sleepSchedule.latestBedtime}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+              Thư giãn từ {sleepSchedule.windDownTime} • Ngừng caffeine sau{' '}
+              {sleepSchedule.caffeineCutoff}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor="target-wake-time"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+              >
+                Giờ thức dậy mục tiêu
+              </label>
+              <input
+                id="target-wake-time"
+                type="time"
+                value={sleepSchedule.wakeTime}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  if (isValidTimeHhMm(val)) {
+                    actions.updateProfile({ targetWakeTime: val });
+                  }
+                }}
+                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold tabular-nums text-slate-900 dark:text-white"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {WAKE_TIME_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() =>
+                      actions.updateProfile({ targetWakeTime: preset })
+                    }
+                    className={`min-h-[44px] cursor-pointer rounded-xl border px-2.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                      sleepSchedule.wakeTime === preset
+                        ? 'border-violet-500 bg-violet-500/20 text-violet-700 dark:text-violet-300'
+                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {sleepSchedule.advice}
+            </p>
+
+            {sleepSchedule.lateWorkoutNote && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-300">
+                {sleepSchedule.lateWorkoutNote}
+              </div>
+            )}
+          </div>
         </div>
       </section>
+
+      {/* End-of-Day Review Summary Card */}
+      <section
+        data-testid="end-of-day-summary-card"
+        className="card-surface p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+              <ClipboardCheck className="h-5 w-5" aria-hidden={true} />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+                Đánh giá cuối ngày
+              </h2>
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                {endOfDay.headline} • {endOfDay.passedCount}/
+                {endOfDay.totalPillars} tiêu chí đạt
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`font-display text-3xl font-extrabold tabular-nums ${reviewScoreAccent}`}
+          >
+            {endOfDay.score}/100
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {endOfDay.pillars.map((pillar) => {
+            const badge = PILLAR_STATUS_BADGE[pillar.status];
+            return (
+              <span
+                key={pillar.id}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.className}`}
+              >
+                <span>{pillar.title}:</span>
+                <span className="font-bold">{badge.label}</span>
+              </span>
+            );
+          })}
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setViewMode('review')}
+            className="btn-energy inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
+          >
+            <span>Mở đánh giá cuối ngày</span>
+            <ArrowRight className="h-4 w-4" aria-hidden={true} />
+          </button>
+        </div>
+      </section>
+        </>
+      )}
     </div>
   );
 }

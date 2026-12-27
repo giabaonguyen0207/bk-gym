@@ -220,6 +220,98 @@ describe('TodayTab', () => {
       );
     }
   });
+
+  it('recommends bedtime from wake-up target time, updates presets, and persists to localStorage', async () => {
+    const user = userEvent.setup();
+    renderTodayTab();
+
+    expect(screen.getByTestId('recommended-bedtime')).toHaveTextContent(
+      '22:30',
+    );
+    expect(screen.getByTestId('latest-bedtime')).toHaveTextContent('23:00');
+
+    await user.click(screen.getByRole('button', { name: '06:00' }));
+    expect(screen.getByTestId('recommended-bedtime')).toHaveTextContent(
+      '22:00',
+    );
+    expect(screen.getByTestId('latest-bedtime')).toHaveTextContent('22:30');
+
+    await user.click(screen.getByRole('button', { name: '07:00' }));
+    expect(screen.getByTestId('recommended-bedtime')).toHaveTextContent(
+      '23:00',
+    );
+    expect(screen.getByTestId('latest-bedtime')).toHaveTextContent('23:30');
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    expect(stored.profile.targetWakeTime).toBe('07:00');
+  });
+
+  it('opens End-of-Day Review mode with all 4 pillars, live updates, and persistent completion', async () => {
+    const user = userEvent.setup();
+    const state = createInitialState('2026-12-21');
+    state.nutritionLogsByDate['2026-12-21'] = [
+      {
+        id: 'ok-meal',
+        foodId: null,
+        name: 'Cả ngày đủ chất',
+        servingLabel: '1 ngày',
+        slot: 'lunch',
+        context: 'outside',
+        multiplier: 1,
+        calories: 2480,
+        proteinG: 108,
+        carbsG: 350,
+        fatG: 68,
+        loggedAt: '2026-12-21T12:00:00.000Z',
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    renderTodayTab();
+
+    expect(screen.getByTestId('end-of-day-summary-card')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Mở đánh giá cuối ngày/i }),
+    );
+
+    const review = screen.getByTestId('end-of-day-review');
+    expect(within(review).getByTestId('review-pillar-nutrition')).toHaveTextContent('Đạt');
+    expect(within(review).getByTestId('review-pillar-sleep')).toHaveTextContent('Chưa đạt');
+    expect(within(review).getByTestId('review-pillar-hydration')).toHaveTextContent('Chưa đạt');
+    expect(within(review).getByTestId('review-pillar-workout')).toHaveTextContent('Chưa đạt');
+    expect(within(review).getByTestId('end-of-day-score')).toHaveTextContent('35/100');
+
+    // Log 8h sleep directly inside the review card -> +25 pts -> 60/100
+    await user.click(within(review).getByRole('button', { name: '8h' }));
+    expect(within(review).getByTestId('review-pillar-sleep')).toHaveTextContent('Đạt');
+    expect(within(review).getByTestId('end-of-day-score')).toHaveTextContent('60/100');
+
+    // Sign off end-of-day review and verify persistence
+    await user.click(
+      within(review).getByRole('button', {
+        name: /Xác nhận hoàn tất đánh giá hôm nay/i,
+      }),
+    );
+    expect(
+      within(review).getByRole('button', {
+        name: /Đã chốt đánh giá hôm nay/i,
+      }),
+    ).toBeInTheDocument();
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    expect(stored.dailyHabitsByDate['2026-12-21'].dayReviewDone).toBe(true);
+    expect(stored.dailyHabitsByDate['2026-12-21'].sleepHours).toBe(8);
+
+    // Return to overview
+    await user.click(
+      within(review).getByRole('button', { name: /Quay lại tổng quan/i }),
+    );
+    expect(screen.getByTestId('consumed-calories')).toHaveTextContent(
+      /^2480\s*\//,
+    );
+    expect(screen.getByText('Đủ chất / Đạt mục tiêu')).toBeInTheDocument();
+  });
 });
 
 describe('Layout', () => {

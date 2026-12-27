@@ -5,13 +5,16 @@ import {
   ChevronUp,
   Minus,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   Utensils,
+  X,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import { FOODS, MEAL_TEMPLATES } from '../data/foods';
+import { matchesFoodSearch } from '../lib/dailyWellness';
 import { addDays, parseLocalDate } from '../lib/dateUtils';
 import {
   evaluateDailyNutrition,
@@ -275,13 +278,19 @@ export function NutritionTab() {
     dinner: false,
   });
 
-  // Food library filter states
+  // Food library filter & search states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlySelectedFilter, setOnlySelectedFilter] = useState(false);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [contextFilter, setContextFilter] = useState<ContextFilter>(
     state.profile.defaultDayMode === 'convenient' ? 'convenient' : 'all',
   );
   const [libraryTargetSlot, setLibraryTargetSlot] =
     useState<MealSlotId>('snack');
+  const [isSelectedTrayOpen, setIsSelectedTrayOpen] = useState(true);
+  const [isStickyQuickListOpen, setIsStickyQuickListOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const librarySectionRef = useRef<HTMLElement>(null);
 
   // Custom food form states
   const [customName, setCustomName] = useState('');
@@ -307,6 +316,13 @@ export function NutritionTab() {
   );
 
   const dayEntries = state.nutritionLogsByDate[selectedDate] ?? [];
+
+  useEffect(() => {
+    if (dayEntries.length === 0) {
+      setIsStickyQuickListOpen(false);
+    }
+  }, [dayEntries.length]);
+
   const totals = useMemo(
     () => summarizeDailyNutrition(dayEntries),
     [dayEntries],
@@ -329,6 +345,25 @@ export function NutritionTab() {
     return grouped;
   }, [dayEntries]);
 
+  const entriesByFoodId = useMemo(() => {
+    const map = new Map<string, NutritionLogEntry[]>();
+    for (const entry of dayEntries) {
+      if (!entry.foodId) continue;
+      const list = map.get(entry.foodId);
+      if (list) {
+        list.push(entry);
+      } else {
+        map.set(entry.foodId, [entry]);
+      }
+    }
+    return map;
+  }, [dayEntries]);
+
+  const selectedFoodIdSet = useMemo(
+    () => new Set(entriesByFoodId.keys()),
+    [entriesByFoodId],
+  );
+
   const filteredLibraryFoods = useMemo(
     () =>
       allFoods.filter((food) => {
@@ -336,10 +371,53 @@ export function NutritionTab() {
         if (contextFilter !== 'all' && food.context !== contextFilter) {
           return false;
         }
+        if (onlySelectedFilter && !selectedFoodIdSet.has(food.id)) {
+          return false;
+        }
+        if (!matchesFoodSearch(food, searchQuery)) {
+          return false;
+        }
         return true;
       }),
-    [allFoods, roleFilter, contextFilter],
+    [
+      allFoods,
+      roleFilter,
+      contextFilter,
+      onlySelectedFilter,
+      selectedFoodIdSet,
+      searchQuery,
+    ],
   );
+
+  const handleJumpToSearch = () => {
+    librarySectionRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+    window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 50);
+  };
+
+  const handleDecrementOrRemove = (entry: NutritionLogEntry) => {
+    if (entry.multiplier <= 0.5) {
+      actions.removeNutritionEntry(selectedDate, entry.id);
+      return;
+    }
+    actions.updateNutritionMultiplier(
+      selectedDate,
+      entry.id,
+      Math.max(0.5, Number((entry.multiplier - 0.5).toFixed(1))),
+    );
+  };
+
+  const handleIncrementEntry = (entry: NutritionLogEntry) => {
+    actions.updateNutritionMultiplier(
+      selectedDate,
+      entry.id,
+      Math.min(20, Number((entry.multiplier + 0.5).toFixed(1))),
+    );
+  };
 
   const handleDayFilterChange = (mode: DayFilterMode) => {
     setDayFilter(mode);
@@ -523,7 +601,262 @@ export function NutritionTab() {
               testId="sticky-fat"
             />
           </div>
+
+          {/* Live Selected Foods Strip inside Sticky HUD */}
+          {dayEntries.length > 0 && (
+            <div
+              data-testid="sticky-selected-bar"
+              className="space-y-2 border-t border-slate-200/80 dark:border-slate-800 pt-2"
+            >
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                <span className="order-1 shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums whitespace-nowrap">
+                  Đã chọn {dayEntries.length} món
+                </span>
+                <button
+                  type="button"
+                  aria-expanded={isStickyQuickListOpen}
+                  onClick={() => setIsStickyQuickListOpen((prev) => !prev)}
+                  className="order-2 sm:order-3 min-h-[36px] shrink-0 cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500/40 whitespace-nowrap transition-colors"
+                >
+                  {isStickyQuickListOpen ? 'Đóng' : 'Chỉnh nhanh'}
+                </button>
+                <div className="order-3 sm:order-2 flex w-full sm:w-auto sm:min-w-0 sm:flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {dayEntries.map((entry) => (
+                    <span
+                      key={entry.id}
+                      className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 tabular-nums"
+                    >
+                      {entry.name} • {entry.multiplier}x
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {isStickyQuickListOpen && (
+                <ul className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
+                  {dayEntries.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          {entry.name}
+                        </p>
+                        <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                          {entry.multiplier}x •{' '}
+                          {Math.round(entry.calories * entry.multiplier)} kcal • P{' '}
+                          {Math.round(entry.proteinG * entry.multiplier)}g
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Bớt nhanh ${entry.name}`}
+                          onClick={() => handleDecrementOrRemove(entry)}
+                          className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          −
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Thêm nhanh ${entry.name}`}
+                          onClick={() => handleIncrementEntry(entry)}
+                          className="flex h-9 min-w-[36px] cursor-pointer items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Bỏ nhanh ${entry.name}`}
+                          onClick={() =>
+                            actions.removeNutritionEntry(selectedDate, entry.id)
+                          }
+                          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden={true} />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
+      </section>
+
+      {/* Live Selected Foods Tray (Moved directly below sticky HUD) */}
+      <section
+        data-testid="grouped-meal-log"
+        className="card-surface p-4 sm:p-5 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+              {isToday ? 'Món đã chọn hôm nay' : 'Món đã chọn ngày này'}
+            </h2>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+              Tổng {dayEntries.length} món đã ghi
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleJumpToSearch}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/10 px-3 py-2 text-xs font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-500/20 transition-colors"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden={true} />
+              <span>Tìm món nhanh</span>
+            </button>
+            {dayEntries.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={isSelectedTrayOpen}
+                onClick={() => setIsSelectedTrayOpen((prev) => !prev)}
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+              >
+                {isSelectedTrayOpen ? 'Thu gọn' : 'Mở rộng'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {dayEntries.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/30 px-4 py-3 text-xs font-medium text-slate-600 dark:text-slate-400">
+            Chưa chọn món nào — chọn ở gợi ý bên dưới hoặc tìm nhanh trong thư
+            viện thực phẩm.
+          </div>
+        ) : (
+          isSelectedTrayOpen && (
+            <div className="space-y-3">
+              {MEAL_SLOTS.filter(
+                (slotInfo) => entriesBySlot[slotInfo.id].length > 0,
+              ).map((slotInfo) => {
+                const entries = entriesBySlot[slotInfo.id];
+                const slotTotals = summarizeDailyNutrition(entries);
+
+                return (
+                  <div
+                    key={slotInfo.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {slotInfo.label}
+                      </h3>
+                      <span className="text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                        {slotTotals.calories} kcal • Đạm {slotTotals.proteinG}g
+                      </span>
+                    </div>
+
+                    <ul className="space-y-2">
+                      {entries.map((entry) => {
+                        const scaledCal = Math.round(
+                          entry.calories * entry.multiplier,
+                        );
+                        const scaledPro = Math.round(
+                          entry.proteinG * entry.multiplier,
+                        );
+                        const scaledCarb = Math.round(
+                          entry.carbsG * entry.multiplier,
+                        );
+                        const scaledFat = Math.round(
+                          entry.fatG * entry.multiplier,
+                        );
+                        const canDecrease = entry.multiplier > 0.5;
+
+                        return (
+                          <li
+                            key={entry.id}
+                            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                {entry.name}
+                              </p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {entry.servingLabel} •{' '}
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                  {entry.multiplier}x
+                                </span>
+                              </p>
+                              <p className="text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
+                                {scaledCal} kcal • P {scaledPro}g • C{' '}
+                                {scaledCarb}g • F {scaledFat}g
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 items-center justify-end sm:justify-start gap-1.5">
+                              <button
+                                type="button"
+                                disabled={!canDecrease}
+                                aria-label={`Giảm khẩu phần ${entry.name}`}
+                                onClick={() =>
+                                  actions.updateNutritionMultiplier(
+                                    selectedDate,
+                                    entry.id,
+                                    Math.max(
+                                      0.5,
+                                      Number(
+                                        (entry.multiplier - 0.5).toFixed(1),
+                                      ),
+                                    ),
+                                  )
+                                }
+                                className="flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                              >
+                                <Minus
+                                  className="h-3.5 w-3.5 mr-0.5"
+                                  aria-hidden={true}
+                                />
+                                0.5
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Tăng khẩu phần ${entry.name}`}
+                                onClick={() =>
+                                  actions.updateNutritionMultiplier(
+                                    selectedDate,
+                                    entry.id,
+                                    Number(
+                                      (entry.multiplier + 0.5).toFixed(1),
+                                    ),
+                                  )
+                                }
+                                className="flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                              >
+                                <Plus
+                                  className="h-3.5 w-3.5 mr-0.5"
+                                  aria-hidden={true}
+                                />
+                                0.5
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Xóa ${entry.name}`}
+                                onClick={() =>
+                                  actions.removeNutritionEntry(
+                                    selectedDate,
+                                    entry.id,
+                                  )
+                                }
+                                className="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden={true} />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        )}
       </section>
 
       {/* Day Style Filter */}
@@ -560,9 +893,19 @@ export function NutritionTab() {
 
       {/* 4 Meal Slot Cards */}
       <section className="space-y-4">
-        <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
-          Ghi bữa ăn &amp; Gợi ý theo thiếu hụt
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+            Ghi bữa ăn &amp; Gợi ý theo thiếu hụt
+          </h2>
+          <button
+            type="button"
+            onClick={handleJumpToSearch}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 transition-colors"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden={true} />
+            <span>Tìm nhanh món lẻ</span>
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {MEAL_SLOTS.map((slotInfo) => {
@@ -711,18 +1054,35 @@ export function NutritionTab() {
                               .map((id) => foodsById[id]?.name)
                               .filter(Boolean)
                               .join(' + ');
+                            const loggedSlotFoodIds = new Set(
+                              slotLoggedEntries
+                                .map((e) => e.foodId)
+                                .filter((id): id is string => Boolean(id)),
+                            );
+                            const isTemplateAdded =
+                              tpl.itemIds.length > 0 &&
+                              tpl.itemIds.every((id) =>
+                                loggedSlotFoodIds.has(id),
+                              );
 
                             return (
                               <div
                                 key={tpl.id}
-                                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3 space-y-2.5"
+                                className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
+                                  isTemplateAdded
+                                    ? 'border-emerald-500/50 bg-emerald-500/[0.06] dark:bg-emerald-500/10'
+                                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40'
+                                }`}
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       {index === 0 && (
                                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                          <Sparkles className="h-3 w-3" />
+                                          <Sparkles
+                                            className="h-3 w-3"
+                                            aria-hidden={true}
+                                          />
                                           Ưu tiên
                                         </span>
                                       )}
@@ -731,6 +1091,11 @@ export function NutritionTab() {
                                           ? 'Đồ tiện lợi'
                                           : 'Ăn ngoài'}
                                       </span>
+                                      {isTemplateAdded && (
+                                        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                          Đã thêm vào bữa
+                                        </span>
+                                      )}
                                     </div>
                                     <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                                       {tpl.title}
@@ -776,8 +1141,9 @@ export function NutritionTab() {
 
       {/* Muscle-building Food Library */}
       <section
+        ref={librarySectionRef}
         data-testid="food-library-section"
-        className="card-surface p-5 sm:p-6 space-y-4"
+        className="card-surface scroll-mt-48 p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -785,7 +1151,8 @@ export function NutritionTab() {
               Thư viện thực phẩm tăng cơ
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Lọc theo vai trò dinh dưỡng và ngữ cảnh ăn uống sinh viên
+              Tìm nhanh không dấu, lọc theo vai trò dinh dưỡng và chỉnh số lượng
+              trực tiếp ngay trên món
             </p>
           </div>
 
@@ -810,6 +1177,58 @@ export function NutritionTab() {
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+
+        {/* Fast Vietnamese Diacritic-Insensitive Search Bar */}
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden={true}
+            />
+            <input
+              ref={searchInputRef}
+              type="search"
+              aria-label="Tìm kiếm món ăn"
+              placeholder="Tìm nhanh món ăn (vd: ức gà, trứng, phở, cơm tấm)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="min-h-[46px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-10 pr-11 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+            />
+            {searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <X className="h-4 w-4" aria-hidden={true} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+              Hiển thị {filteredLibraryFoods.length}/{allFoods.length} món
+            </span>
+            <button
+              type="button"
+              aria-pressed={onlySelectedFilter}
+              onClick={() => setOnlySelectedFilter((prev) => !prev)}
+              className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                onlySelectedFilter
+                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {isToday
+                ? `Đã chọn hôm nay (${selectedFoodIdSet.size})`
+                : `Đã chọn ngày này (${selectedFoodIdSet.size})`}
+            </button>
           </div>
         </div>
 
@@ -875,75 +1294,138 @@ export function NutritionTab() {
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredLibraryFoods.map((food) => (
-              <div
-                key={food.id}
-                className="card-muted flex flex-col justify-between gap-3 p-4 hover:border-orange-500/35 transition-colors"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {food.name}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                          food.role === 'protein'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : food.role === 'carbs'
-                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                              : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                        }`}
-                      >
-                        {food.role === 'protein'
-                          ? 'Đạm xây cơ'
-                          : food.role === 'carbs'
-                            ? 'Tinh bột'
-                            : 'Béo & Phục hồi'}
-                      </span>
-                      {food.isCustom && (
-                        <span className="rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
-                          Món của riêng tôi
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Khẩu phần: {food.servingLabel}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {food.muscleNote}
-                  </p>
-                </div>
+            {filteredLibraryFoods.map((food) => {
+              const matchedEntries = entriesByFoodId.get(food.id) ?? [];
+              const primaryEntry =
+                matchedEntries.find((e) => e.slot === libraryTargetSlot) ??
+                matchedEntries[matchedEntries.length - 1];
+              const totalQty = Number(
+                matchedEntries
+                  .reduce((sum, e) => sum + e.multiplier, 0)
+                  .toFixed(1),
+              );
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
-                  <span className="text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">
-                    <span className="text-orange-600 dark:text-orange-400">
-                      {food.calories} kcal
-                    </span>{' '}
-                    •{' '}
-                    <span className="text-emerald-700 dark:text-emerald-400">
-                      P {food.proteinG}g
-                    </span>{' '}
-                    • C {food.carbsG}g • F {food.fatG}g
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      actions.addNutritionEntry(
-                        selectedDate,
-                        buildFoodLogEntry(food, libraryTargetSlot, 1, true),
-                      )
-                    }
-                    className="btn-energy inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3.5 py-2 text-xs"
-                  >
-                    <span>
-                      {isToday ? '+ Thêm vào hôm nay' : '+ Thêm vào ngày này'}
+              return (
+                <div
+                  key={food.id}
+                  data-selected={primaryEntry ? 'true' : 'false'}
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors ${
+                    primaryEntry
+                      ? 'border-emerald-500/60 bg-emerald-500/[0.06] dark:bg-emerald-500/10'
+                      : 'card-muted hover:border-orange-500/35'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {food.name}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {primaryEntry && (
+                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            Đã chọn • {totalQty}x
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            food.role === 'protein'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : food.role === 'carbs'
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                          }`}
+                        >
+                          {food.role === 'protein'
+                            ? 'Đạm xây cơ'
+                            : food.role === 'carbs'
+                              ? 'Tinh bột'
+                              : 'Béo & Phục hồi'}
+                        </span>
+                        {food.isCustom && (
+                          <span className="rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
+                            Món của riêng tôi
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Khẩu phần: {food.servingLabel}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {food.muscleNote}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                    <span className="text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                      <span className="text-orange-600 dark:text-orange-400">
+                        {food.calories} kcal
+                      </span>{' '}
+                      •{' '}
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        P {food.proteinG}g
+                      </span>{' '}
+                      • C {food.carbsG}g • F {food.fatG}g
                     </span>
-                  </button>
+
+                    {primaryEntry ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={`Bớt 0.5 phần ${food.name}`}
+                          onClick={() => handleDecrementOrRemove(primaryEntry)}
+                          className="flex h-11 min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          −0.5
+                        </button>
+                        <span className="min-w-[38px] text-center text-xs font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {totalQty}x
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Thêm 0.5 phần ${food.name}`}
+                          onClick={() => handleIncrementEntry(primaryEntry)}
+                          className="flex h-11 min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                        >
+                          +0.5
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Bỏ chọn ${food.name}`}
+                          onClick={() =>
+                            actions.removeNutritionEntry(
+                              selectedDate,
+                              primaryEntry.id,
+                            )
+                          }
+                          className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden={true} />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSelectedTrayOpen(true);
+                          actions.addNutritionEntry(
+                            selectedDate,
+                            buildFoodLogEntry(food, libraryTargetSlot, 1, true),
+                          );
+                        }}
+                        className="btn-energy inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3.5 py-2 text-xs"
+                      >
+                        <span>
+                          {isToday
+                            ? '+ Thêm vào hôm nay'
+                            : '+ Thêm vào ngày này'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -1163,141 +1645,6 @@ export function NutritionTab() {
             <span>Thêm món tùy chỉnh</span>
           </button>
         </form>
-      </section>
-
-      {/* Grouped Daily Meal Log */}
-      <section
-        data-testid="grouped-meal-log"
-        className="card-surface p-5 sm:p-6 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
-            Nhật ký ăn uống theo bữa
-          </h2>
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-            Tổng {dayEntries.length} món đã ghi
-          </span>
-        </div>
-
-        <div className="space-y-4">
-          {MEAL_SLOTS.map((slotInfo) => {
-            const entries = entriesBySlot[slotInfo.id];
-            const slotTotals = summarizeDailyNutrition(entries);
-
-            return (
-              <div
-                key={slotInfo.id}
-                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3.5 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {slotInfo.label}
-                  </h3>
-                  <span className="text-xs font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                    {slotTotals.calories} kcal • Đạm {slotTotals.proteinG}g
-                  </span>
-                </div>
-
-                {entries.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Chưa có món nào trong bữa này.
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {entries.map((entry) => {
-                      const scaledCal = Math.round(
-                        entry.calories * entry.multiplier,
-                      );
-                      const scaledPro = Math.round(
-                        entry.proteinG * entry.multiplier,
-                      );
-                      const scaledCarb = Math.round(
-                        entry.carbsG * entry.multiplier,
-                      );
-                      const scaledFat = Math.round(
-                        entry.fatG * entry.multiplier,
-                      );
-                      const canDecrease = entry.multiplier > 0.5;
-
-                      return (
-                        <li
-                          key={entry.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3"
-                        >
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                              {entry.name}
-                            </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                              {entry.servingLabel} •{' '}
-                              <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                                {entry.multiplier}x
-                              </span>
-                            </p>
-                            <p className="text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300">
-                              {scaledCal} kcal • P {scaledPro}g • C {scaledCarb}g
-                              • F {scaledFat}g
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={!canDecrease}
-                              aria-label={`Giảm khẩu phần ${entry.name}`}
-                              onClick={() =>
-                                actions.updateNutritionMultiplier(
-                                  selectedDate,
-                                  entry.id,
-                                  Math.max(
-                                    0.5,
-                                    Number((entry.multiplier - 0.5).toFixed(1)),
-                                  ),
-                                )
-                              }
-                              className="flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none transition-colors"
-                            >
-                              <Minus className="h-3.5 w-3.5 mr-0.5" />
-                              0.5
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Tăng khẩu phần ${entry.name}`}
-                              onClick={() =>
-                                actions.updateNutritionMultiplier(
-                                  selectedDate,
-                                  entry.id,
-                                  Number((entry.multiplier + 0.5).toFixed(1)),
-                                )
-                              }
-                              className="flex h-11 min-w-[44px] items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                            >
-                              <Plus className="h-3.5 w-3.5 mr-0.5" />
-                              0.5
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Xóa ${entry.name}`}
-                              onClick={() =>
-                                actions.removeNutritionEntry(
-                                  selectedDate,
-                                  entry.id,
-                                )
-                              }
-                              className="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

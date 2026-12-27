@@ -120,6 +120,8 @@ export type WeightLog = {
 export type DailyHabits = {
   waterMl: number;
   sleepHours: number | null;
+  bedtimeLogged?: string | null;
+  dayReviewDone?: boolean;
 };
 
 export type UserProfile = {
@@ -132,6 +134,7 @@ export type UserProfile = {
   defaultDayMode: DayFilterMode;
   goalMode: GoalMode;
   waterTargetMl: number;
+  targetWakeTime?: string;
   manualMacroOverride: {
     enabled: boolean;
     calories: number;

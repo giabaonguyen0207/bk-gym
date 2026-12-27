@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { PHASE_DEFINITIONS } from '../data/exercises';
+import { isValidTimeHhMm } from '../lib/dailyWellness';
 import { getIsoWeekMonday, toLocalDateString } from '../lib/dateUtils';
 import {
   calculateMacroTargets,
@@ -47,6 +48,8 @@ export type AppStateActions = {
   addCustomFood: (food: FoodItem) => void;
   adjustWater: (dateStr: string, deltaMl: number) => void;
   setSleepHours: (dateStr: string, hours: number | null) => void;
+  setBedtimeLogged: (dateStr: string, time: string | null) => void;
+  setDayReviewDone: (dateStr: string, done: boolean) => void;
   recordWorkout: (record: WorkoutRecord) => void;
   setSessionsPerWeek: (count: SessionsPerWeek) => void;
   setExamWeekMode: (enabled: boolean) => void;
@@ -293,6 +296,42 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setBedtimeLogged = useCallback(
+    (dateStr: string, time: string | null) => {
+      if (time !== null && !isValidTimeHhMm(time)) return;
+      setState((prev) => {
+        const current = prev.dailyHabitsByDate[dateStr] ?? DEFAULT_DAILY_HABITS;
+        return {
+          ...prev,
+          dailyHabitsByDate: {
+            ...prev.dailyHabitsByDate,
+            [dateStr]: {
+              ...current,
+              bedtimeLogged: time,
+            },
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  const setDayReviewDone = useCallback((dateStr: string, done: boolean) => {
+    setState((prev) => {
+      const current = prev.dailyHabitsByDate[dateStr] ?? DEFAULT_DAILY_HABITS;
+      return {
+        ...prev,
+        dailyHabitsByDate: {
+          ...prev.dailyHabitsByDate,
+          [dateStr]: {
+            ...current,
+            dayReviewDone: done,
+          },
+        },
+      };
+    });
+  }, []);
+
   const recordWorkout = useCallback((record: WorkoutRecord) => {
     setState((prev) => {
       const existingIndex = prev.workoutHistory.findIndex(
@@ -498,6 +537,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addCustomFood,
       adjustWater,
       setSleepHours,
+      setBedtimeLogged,
+      setDayReviewDone,
       recordWorkout,
       setSessionsPerWeek,
       setExamWeekMode,
@@ -522,6 +563,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addCustomFood,
       adjustWater,
       setSleepHours,
+      setBedtimeLogged,
+      setDayReviewDone,
       recordWorkout,
       setSessionsPerWeek,
       setExamWeekMode,

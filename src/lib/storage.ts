@@ -13,6 +13,10 @@ import {
   type WeightLog,
 } from '../types/domain';
 import {
+  DEFAULT_TARGET_WAKE_TIME,
+  isValidTimeHhMm,
+} from './dailyWellness';
+import {
   getIsoWeekMonday,
   isValidLocalDateString,
   toLocalDateString,
@@ -144,6 +148,12 @@ function isValidProfile(value: unknown): boolean {
   if (!VALID_GOAL_MODES.has(value.goalMode as GoalMode)) {
     return false;
   }
+  if (
+    value.targetWakeTime !== undefined &&
+    !isValidTimeHhMm(value.targetWakeTime)
+  ) {
+    return false;
+  }
   const override = value.manualMacroOverride;
   if (!isPlainObject(override)) return false;
   return (
@@ -268,7 +278,12 @@ function isValidDailyHabits(value: unknown): boolean {
   return (
     isFiniteNumber(value.waterMl) &&
     value.waterMl >= 0 &&
-    (value.sleepHours === null || isNumberInRange(value.sleepHours, 0, 24))
+    (value.sleepHours === null || isNumberInRange(value.sleepHours, 0, 24)) &&
+    (value.bedtimeLogged === undefined ||
+      value.bedtimeLogged === null ||
+      isValidTimeHhMm(value.bedtimeLogged)) &&
+    (value.dayReviewDone === undefined ||
+      typeof value.dayReviewDone === 'boolean')
   );
 }
 
@@ -301,6 +316,7 @@ export function createInitialState(
       defaultDayMode: 'home_and_out',
       goalMode: 'lean_bulk',
       waterTargetMl: 2750,
+      targetWakeTime: DEFAULT_TARGET_WAKE_TIME,
       manualMacroOverride: {
         enabled: false,
         calories: 2480,

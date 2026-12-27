@@ -314,6 +314,28 @@ describe('storage', () => {
     const overMaxCarbs = structuredClone(base);
     overMaxCarbs.profile.manualMacroOverride.carbsG = 1501;
     expect(validateAndParseBackup(JSON.stringify(overMaxCarbs)).ok).toBe(false);
+
+    // Backward compatibility: legacy schemaVersion 1 backups without targetWakeTime/bedtimeLogged/dayReviewDone still pass
+    const legacyBackup = structuredClone(base);
+    delete legacyBackup.profile.targetWakeTime;
+    legacyBackup.dailyHabitsByDate['2026-12-26'] = {
+      waterMl: 1500,
+      sleepHours: 7.5,
+    };
+    expect(validateAndParseBackup(JSON.stringify(legacyBackup)).ok).toBe(true);
+
+    // Invalid optional time fields are rejected
+    const badWake = structuredClone(base);
+    badWake.profile.targetWakeTime = '25:99';
+    expect(validateAndParseBackup(JSON.stringify(badWake)).ok).toBe(false);
+
+    const badBedtime = structuredClone(base);
+    badBedtime.dailyHabitsByDate['2026-12-26'] = {
+      waterMl: 1000,
+      sleepHours: 7,
+      bedtimeLogged: '29:00',
+    };
+    expect(validateAndParseBackup(JSON.stringify(badBedtime)).ok).toBe(false);
   });
 
   it('syncs latest weight by date (not array tail) and falls back to startWeightKg when empty', () => {
@@ -398,6 +420,25 @@ describe('AppStateContext', () => {
       waterMl: 250,
       sleepHours: 7.5,
     });
+
+    act(() => {
+      latestCtx.actions.setBedtimeLogged('2026-12-26', '22:45');
+      latestCtx.actions.setDayReviewDone('2026-12-26', true);
+    });
+    expect(latestCtx.state.dailyHabitsByDate['2026-12-26']).toEqual({
+      waterMl: 250,
+      sleepHours: 7.5,
+      bedtimeLogged: '22:45',
+      dayReviewDone: true,
+    });
+
+    // Invalid bedtime strings are ignored
+    act(() => {
+      latestCtx.actions.setBedtimeLogged('2026-12-26', '99:99');
+    });
+    expect(latestCtx.state.dailyHabitsByDate['2026-12-26'].bedtimeLogged).toBe(
+      '22:45',
+    );
 
     act(() => {
       latestCtx.actions.removeNutritionEntry('2026-12-26', 'n2');

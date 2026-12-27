@@ -370,4 +370,93 @@ describe('NutritionTab & HomeMealBuilder', () => {
     fireEvent.submit(form);
     expect(within(form).getByRole('alert')).toHaveTextContent(/hợp lệ/i);
   });
+
+  it('places selected foods tray above food library, supports diacritic-insensitive search, and provides inline food card stepper', async () => {
+    const user = userEvent.setup();
+    renderNutritionTab();
+
+    const mealLog = screen.getByTestId('grouped-meal-log');
+    const library = screen.getByTestId('food-library-section');
+
+    // grouped-meal-log must appear BEFORE food-library-section in DOM order
+    expect(
+      mealLog.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Diacritic-insensitive search: "uc ga" finds Ức gà luộc/hấp sẵn
+    const searchInput = within(library).getByRole('searchbox', {
+      name: /Tìm kiếm món ăn/i,
+    });
+    await user.type(searchInput, 'uc ga');
+    expect(
+      within(library).getByText('Ức gà luộc/hấp sẵn'),
+    ).toBeInTheDocument();
+    expect(
+      within(library).queryByText('Phở bò tái nạm'),
+    ).not.toBeInTheDocument();
+
+    // Clear search and verify "pho bo" matches
+    await user.click(
+      within(library).getByRole('button', { name: /Xóa từ khóa tìm kiếm/i }),
+    );
+    await user.type(searchInput, 'pho bo');
+    expect(
+      within(library).getByText('Phở bò tái nạm (thêm thịt)'),
+    ).toBeInTheDocument();
+
+    // Clear and search back "uc ga", add it, and test inline stepper
+    await user.click(
+      within(library).getByRole('button', { name: /Xóa từ khóa tìm kiếm/i }),
+    );
+    await user.type(searchInput, 'uc ga luoc');
+    const addBtn = within(library).getByRole('button', {
+      name: '+ Thêm vào hôm nay',
+    });
+    await user.click(addBtn);
+
+    // Sticky quick selected bar & top grouped-meal-log update immediately
+    expect(screen.getByTestId('sticky-selected-bar')).toHaveTextContent(
+      /Đã chọn 1 món/i,
+    );
+    expect(mealLog).toHaveTextContent('Ức gà luộc/hấp sẵn');
+
+    // Inline controls replace the add button on the chosen food card
+    expect(within(library).getByText(/Đã chọn • 1x/i)).toBeInTheDocument();
+    const incBtn = within(library).getByRole('button', {
+      name: 'Thêm 0.5 phần Ức gà luộc/hấp sẵn',
+    });
+    const decBtn = within(library).getByRole('button', {
+      name: 'Bớt 0.5 phần Ức gà luộc/hấp sẵn',
+    });
+    expect(
+      within(library).getByRole('button', {
+        name: 'Bỏ chọn Ức gà luộc/hấp sẵn',
+      }),
+    ).toBeInTheDocument();
+
+    const ucGa = FOODS.find((f) => f.name === 'Ức gà luộc/hấp sẵn')!;
+    expect(screen.getByTestId('sticky-calories')).toHaveTextContent(
+      new RegExp(`^${ucGa.calories}\\s*/`),
+    );
+
+    // +0.5 -> 1.5x
+    await user.click(incBtn);
+    expect(screen.getByTestId('sticky-calories')).toHaveTextContent(
+      new RegExp(`^${Math.round(ucGa.calories * 1.5)}\\s*/`),
+    );
+    expect(within(library).getByText(/Đã chọn • 1\.5x/i)).toBeInTheDocument();
+
+    // Decrement 3 times: 1.5x -> 1x -> 0.5x -> removed
+    await user.click(decBtn);
+    await user.click(decBtn);
+    await user.click(decBtn);
+
+    expect(screen.getByTestId('sticky-calories')).toHaveTextContent(/^0\s*\//);
+    expect(
+      screen.queryByTestId('sticky-selected-bar'),
+    ).not.toBeInTheDocument();
+    expect(
+      within(library).getByRole('button', { name: '+ Thêm vào hôm nay' }),
+    ).toBeInTheDocument();
+  });
 });
