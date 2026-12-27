@@ -99,26 +99,52 @@ export function WeightChart({
     .map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
     .join(' ');
 
+  const baselineY = PAD_TOP + PLOT_HEIGHT;
+  const areaPath =
+    plottedPoints.length >= 2
+      ? [
+          `M ${plottedPoints[0].x.toFixed(1)} ${baselineY.toFixed(1)}`,
+          ...plottedPoints.map(
+            (pt) => `L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`,
+          ),
+          `L ${plottedPoints[plottedPoints.length - 1].x.toFixed(1)} ${baselineY.toFixed(1)}`,
+          'Z',
+        ].join(' ')
+      : '';
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-4 text-xs">
-        <span className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
-          <span className="inline-block h-0.5 w-5 rounded bg-emerald-500" />
+        <span className="inline-flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
+          <span
+            className="inline-block h-1 w-5 rounded-full bg-emerald-500"
+            aria-hidden={true}
+          />
           Cân nặng thực tế
         </span>
         <span className="inline-flex items-center gap-2 font-medium text-slate-500 dark:text-slate-400">
-          <span className="inline-block h-0.5 w-5 border-t-2 border-dashed border-slate-400" />
+          <span
+            className="inline-block h-0.5 w-5 border-t-2 border-dashed border-orange-400"
+            aria-hidden={true}
+          />
           Mục tiêu 52 tuần ({startWeightKg} → {targetWeightKg} kg)
         </span>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-2 sm:p-3">
+      <div className="card-muted p-2.5 sm:p-4">
         <svg
           viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
           className="w-full h-auto overflow-visible"
           role="img"
           aria-label="Biểu đồ cân nặng theo mục tiêu 52 tuần"
         >
+          <defs>
+            <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#22c55e" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#22c55e" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
           {/* Horizontal gridlines & Y-axis labels */}
           {yTicks.map((tick) => (
             <g key={tick.value}>
@@ -128,6 +154,7 @@ export function WeightChart({
                 x2={SVG_WIDTH - PAD_RIGHT}
                 y2={tick.y}
                 stroke="currentColor"
+                strokeDasharray="3 4"
                 className="text-slate-200 dark:text-slate-800"
                 strokeWidth={1}
               />
@@ -135,7 +162,7 @@ export function WeightChart({
                 x={PAD_LEFT - 8}
                 y={tick.y + 4}
                 textAnchor="end"
-                className="fill-slate-500 dark:fill-slate-400 text-[11px]"
+                className="fill-slate-500 dark:fill-slate-400 text-[11px] font-medium tabular-nums"
               >
                 {tick.value}
               </text>
@@ -145,12 +172,12 @@ export function WeightChart({
           {/* X-axis baseline & week ticks */}
           <line
             x1={PAD_LEFT}
-            y1={PAD_TOP + PLOT_HEIGHT}
+            y1={baselineY}
             x2={SVG_WIDTH - PAD_RIGHT}
-            y2={PAD_TOP + PLOT_HEIGHT}
+            y2={baselineY}
             stroke="currentColor"
             className="text-slate-300 dark:text-slate-700"
-            strokeWidth={1}
+            strokeWidth={1.25}
           />
           {WEEK_TICKS.map((tick) => {
             const x = xForDay(tick.day);
@@ -166,7 +193,7 @@ export function WeightChart({
                       ? 'end'
                       : 'middle'
                 }
-                className="fill-slate-500 dark:fill-slate-400 text-[11px]"
+                className="fill-slate-500 dark:fill-slate-400 text-[11px] font-medium"
               >
                 {tick.label}
               </text>
@@ -180,38 +207,50 @@ export function WeightChart({
             y1={goalStart.y}
             x2={goalEnd.x}
             y2={goalEnd.y}
-            stroke="#94a3b8"
+            stroke="#fb923c"
+            strokeOpacity={0.75}
             strokeWidth={2}
             strokeDasharray="6 4"
           />
+
+          {/* Area fill under actual weight trend */}
+          {areaPath && <path d={areaPath} fill="url(#weightAreaGrad)" />}
 
           {/* Actual weight trend line */}
           {plottedPoints.length >= 2 && (
             <polyline
               data-testid="weight-actual-line"
               fill="none"
-              stroke="#10b981"
-              strokeWidth={2.5}
+              stroke="#22c55e"
+              strokeWidth={3}
               strokeLinejoin="round"
               strokeLinecap="round"
               points={polylinePoints}
             />
           )}
 
-          {/* Logged weigh-in points */}
+          {/* Logged weigh-in points with subtle halo */}
           {plottedPoints.map((pt) => (
-            <circle
-              key={pt.date}
-              data-testid="weight-chart-dot"
-              cx={pt.x}
-              cy={pt.y}
-              r={4.5}
-              fill="#10b981"
-              className="stroke-white dark:stroke-slate-950"
-              strokeWidth={1.5}
-            >
-              <title>{`${pt.date}: ${pt.weightKg} kg`}</title>
-            </circle>
+            <g key={pt.date}>
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={8}
+                fill="#22c55e"
+                fillOpacity={0.18}
+              />
+              <circle
+                data-testid="weight-chart-dot"
+                cx={pt.x}
+                cy={pt.y}
+                r={4.5}
+                fill="#22c55e"
+                className="stroke-white dark:stroke-slate-950"
+                strokeWidth={2}
+              >
+                <title>{`${pt.date}: ${pt.weightKg} kg`}</title>
+              </circle>
+            </g>
           ))}
         </svg>
 

@@ -141,10 +141,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle(
-        'dark',
-        state.uiPreferences.theme === 'dark',
-      );
+      const isDark = state.uiPreferences.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', isDark ? '#090E1A' : '#F4F6FA');
+      }
     }
   }, [state.uiPreferences.theme]);
 

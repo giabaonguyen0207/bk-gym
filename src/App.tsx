@@ -50,15 +50,17 @@ export class AppErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <main className="app-canvas flex min-h-screen items-center justify-center px-4 py-8 text-slate-900 dark:text-slate-100">
           <div
             role="alert"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/40 bg-white p-6 shadow-md dark:bg-slate-900"
+            className="card-surface w-full max-w-md space-y-4 border-rose-500/40 p-6"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="h-5 w-5" aria-hidden={true} />
+              </div>
               <div className="space-y-1">
-                <h1 className="text-base font-bold">
+                <h1 className="font-display text-xl font-bold uppercase tracking-wide">
                   Đã xảy ra lỗi ngoài ý muốn
                 </h1>
                 <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -77,16 +79,16 @@ export class AppErrorBoundary extends Component<
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="min-h-[44px] flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+                className="btn-success min-h-[44px] flex-1 rounded-xl px-4 py-2 text-xs"
               >
                 Tải lại trang
               </button>
               <button
                 type="button"
                 onClick={this.handleResetAndReload}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300 transition-colors"
+                className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300 transition-colors"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden={true} />
                 Đặt lại dữ liệu
               </button>
             </div>
@@ -134,7 +136,10 @@ function AppShell() {
           className="mb-5 flex items-start justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/15 p-4 text-xs text-amber-900 dark:text-amber-200"
         >
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertTriangle
+              className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden={true}
+            />
             <div>
               <p className="font-bold">
                 Dữ liệu cục bộ bị lỗi đã được khôi phục về mặc định
@@ -150,9 +155,9 @@ function AppShell() {
             type="button"
             aria-label="Đóng thông báo khôi phục"
             onClick={() => setDismissedRecoveryBanner(true)}
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-amber-800 dark:text-amber-200 hover:bg-amber-500/20"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 transition-colors"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden={true} />
           </button>
         </div>
       )}

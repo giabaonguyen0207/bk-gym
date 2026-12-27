@@ -1,6 +1,41 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-display: "Barlow Condensed", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root {
+  --color-bg: #f4f6fa;
+  --color-card: #ffffff;
+  --color-muted: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-primary: #f97316;
+  --color-primary-soft: rgba(249, 115, 22, 0.12);
+  --color-accent: #22c55e;
+  --color-accent-soft: rgba(34, 197, 94, 0.12);
+  --color-carbs: #0ea5e9;
+  --color-fat: #8b5cf6;
+  --color-ring: #f97316;
+  color-scheme: light;
+}
+
+.dark {
+  --color-bg: #090e1a;
+  --color-card: #111827;
+  --color-muted: #172033;
+  --color-border: #1e293b;
+  --color-primary: #f97316;
+  --color-primary-soft: rgba(249, 115, 22, 0.16);
+  --color-accent: #22c55e;
+  --color-accent-soft: rgba(34, 197, 94, 0.16);
+  --color-carbs: #38bdf8;
+  --color-fat: #a78bfa;
+  --color-ring: #f97316;
+  color-scheme: dark;
+}
+
 @layer utilities {
   .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
@@ -21,8 +56,73 @@
     min-height: 44px;
     min-width: 44px;
   }
+  .font-display {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .app-canvas {
+    background-color: var(--color-bg);
+    background-image:
+      radial-gradient(64rem 32rem at 85% -8%, rgba(249, 115, 22, 0.08), transparent 60%),
+      radial-gradient(48rem 26rem at 10% -6%, rgba(34, 197, 94, 0.06), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  .dark .app-canvas {
+    background-color: var(--color-bg);
+    background-image:
+      radial-gradient(64rem 30rem at 85% -10%, rgba(249, 115, 22, 0.12), transparent 60%),
+      radial-gradient(48rem 26rem at 8% -8%, rgba(34, 197, 94, 0.08), transparent 58%);
+  }
+
+  .card-surface {
+    @apply rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111827] shadow-[0_1px_3px_rgba(15,23,42,0.06),0_8px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_1px_0_rgba(255,255,255,0.04)_inset,0_12px_32px_-16px_rgba(0,0,0,0.65)];
+  }
+
+  .card-muted {
+    @apply rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-[#0D1424]/90;
+  }
+
+  .btn-energy {
+    @apply cursor-pointer bg-orange-500 text-slate-950 font-bold hover:bg-orange-400 active:scale-[0.98] transition-all duration-150 shadow-[0_4px_14px_-2px_rgba(249,115,22,0.45)] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  .btn-success {
+    @apply cursor-pointer bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400 active:scale-[0.98] transition-all duration-150 shadow-[0_4px_14px_-2px_rgba(34,197,94,0.4)] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
 }
 
 html {
+  scroll-padding-top: 6rem;
+  scroll-padding-bottom: 6.5rem;
   -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+a,
+select {
+  cursor: pointer;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-energy:active,
+  .btn-success:active {
+    transform: none !important;
+  }
 }

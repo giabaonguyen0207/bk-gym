@@ -215,27 +215,33 @@ export function ScheduleTab({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Lịch &amp; Tập
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Giai đoạn {phaseDef.number}: {phaseDef.title} • {phaseDef.repRestNote}
-          </p>
+      <header className="card-surface relative overflow-hidden p-5 sm:p-6">
+        <div
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-sky-500"
+          aria-hidden={true}
+        />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-3xl font-extrabold uppercase leading-none tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              Lịch &amp; Tập
+            </h1>
+            <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
+              Giai đoạn {phaseDef.number}: {phaseDef.title} • {phaseDef.repRestNote}
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/35 bg-orange-500/15 px-3.5 py-1.5 text-xs font-bold text-orange-700 dark:text-orange-300">
+            <Calendar className="h-3.5 w-3.5" aria-hidden={true} />
+            {schedule.examWeekMode
+              ? 'Tuần thi: 2 buổi/tuần'
+              : `${schedule.sessionsPerWeek} buổi/tuần`}
+          </span>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-          <Calendar className="h-3.5 w-3.5" />
-          {schedule.examWeekMode
-            ? 'Tuần thi: 2 buổi/tuần'
-            : `${schedule.sessionsPerWeek} buổi/tuần`}
-        </span>
       </header>
 
       {/* Schedule Config Card */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-5">
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="card-surface p-5 sm:p-6 space-y-5">
+        <div className="space-y-2.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Số buổi tập mỗi tuần
           </h2>
           <div className="grid grid-cols-4 gap-2">
@@ -247,10 +253,10 @@ export function ScheduleTab({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => actions.setSessionsPerWeek(count)}
-                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                  className={`min-h-[46px] cursor-pointer rounded-xl border px-3 py-2 font-display text-base font-bold tracking-wide transition-all duration-150 ${
                     isSelected
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      ? 'border-orange-500 bg-orange-500/15 text-orange-700 dark:text-orange-300 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   {count} buổi
@@ -259,22 +265,22 @@ export function ScheduleTab({
             })}
           </div>
           {schedule.examWeekMode && (
-            <p className="text-xs text-amber-700 dark:text-amber-300">
+            <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
               Đang bật Chế độ Tuần thi (2 buổi rút gọn). Lịch {schedule.sessionsPerWeek} buổi/tuần của bạn đã được lưu lại và sẽ khôi phục khi tắt.
             </p>
           )}
         </div>
 
         {/* Exam Week Mode Switch */}
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-3">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-amber-500/30 bg-amber-500/8 px-4 py-3.5">
           <div>
             <span
               id="exam-week-label"
-              className="block text-sm font-semibold text-slate-900 dark:text-slate-100"
+              className="block text-sm font-bold text-slate-900 dark:text-slate-100"
             >
               Chế độ Tuần thi (2 buổi)
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-600 dark:text-slate-400">
               Chuyển nhanh sang 2 buổi Full Body ~40 phút để giữ cơ mùa thi Bách Khoa.
             </span>
           </div>
@@ -284,9 +290,9 @@ export function ScheduleTab({
             aria-checked={schedule.examWeekMode}
             aria-labelledby="exam-week-label"
             onClick={() => actions.setExamWeekMode(!schedule.examWeekMode)}
-            className={`relative inline-flex min-h-[44px] w-16 shrink-0 items-center rounded-full px-1 transition-colors ${
+            className={`relative inline-flex min-h-[44px] w-16 shrink-0 cursor-pointer items-center rounded-full px-1 transition-colors ${
               schedule.examWeekMode
-                ? 'bg-emerald-600 justify-end'
+                ? 'bg-orange-500 justify-end'
                 : 'bg-slate-300 dark:bg-slate-700 justify-start'
             }`}
           >
@@ -327,7 +333,7 @@ export function ScheduleTab({
             <button
               type="button"
               onClick={handleApplyTimeToAll}
-              className="min-h-[44px] rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+              className="min-h-[44px] cursor-pointer rounded-xl border border-orange-500/40 bg-orange-500/12 px-4 py-2 text-sm font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-500/20 transition-colors"
             >
               Áp dụng khung giờ cho tất cả các buổi
             </button>
@@ -344,13 +350,13 @@ export function ScheduleTab({
       </section>
 
       {/* Weekly Slots List */}
-      <section className="space-y-3">
+      <section className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Lịch tập chi tiết trong tuần
           </h2>
           {isAlternatingAb && (
-            <span className="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
+            <span className="rounded-full border border-sky-500/30 bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-700 dark:text-sky-300">
               Đang hiển thị theo {isTodayOddWeek ? 'Tuần B (lẻ)' : 'Tuần A (chẵn)'}
             </span>
           )}
@@ -445,37 +451,46 @@ export function ScheduleTab({
               <article
                 key={slot.id}
                 data-testid="schedule-slot-card"
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4"
+                className={`card-surface border-l-4 p-5 space-y-4 ${
+                  isDuplicate ? 'border-l-amber-500' : 'border-l-orange-500'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        Buổi {index + 1}
+                  <div className="flex items-start gap-3.5">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-orange-500/30 bg-orange-500/12 text-orange-700 dark:text-orange-400">
+                      <span className="font-display text-xl font-extrabold leading-none">
+                        {slot.weekday === 0 ? 'CN' : `T${slot.weekday + 1}`}
                       </span>
-                      {isDuplicate && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                          <AlertTriangle className="h-3 w-3" />
-                          Trùng thứ
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Buổi {index + 1}
                         </span>
+                        {isDuplicate && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                            <AlertTriangle className="h-3 w-3" aria-hidden={true} />
+                            Trùng thứ
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display text-xl font-extrabold leading-snug text-slate-900 dark:text-white">
+                        {displayTemplate?.title ?? displayTemplateId}
+                      </h3>
+                      {displayTemplate && (
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {displayTemplate.focus} • ~{displayTemplate.estimatedMinutes} phút
+                        </p>
                       )}
                     </div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                      {displayTemplate?.title ?? displayTemplateId}
-                    </h3>
-                    {displayTemplate && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {displayTemplate.focus} • ~{displayTemplate.estimatedMinutes} phút
-                      </p>
-                    )}
                   </div>
 
                   <button
                     type="button"
                     onClick={() => onStartWorkout(displayTemplateId)}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+                    className="btn-energy inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm"
                   >
-                    <Play className="h-4 w-4" />
+                    <Play className="h-4 w-4 fill-current" aria-hidden={true} />
                     Tập buổi này
                   </button>
                 </div>
@@ -598,9 +613,9 @@ export function ScheduleTab({
       </section>
 
       {/* Google Calendar Batch Export Card */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
+      <section className="card-surface border-sky-500/30 p-5 sm:p-6 space-y-4">
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Đồng bộ Google Calendar (nhắc trước 30 &amp; 10 phút)
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -612,9 +627,9 @@ export function ScheduleTab({
           <button
             type="button"
             onClick={handleDownloadIcs}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+            className="btn-success inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden={true} />
             Tải file lịch cho Google Lịch (.ics)
           </button>
 
@@ -622,25 +637,25 @@ export function ScheduleTab({
             href={GOOGLE_CALENDAR_IMPORT_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
-            <ExternalLink className="h-4 w-4" />
+            <ExternalLink className="h-4 w-4" aria-hidden={true} />
             Mở trang nhập Google Calendar
           </a>
         </div>
 
-        <p className="rounded-xl bg-sky-500/10 border border-sky-500/20 px-4 py-3 text-xs leading-relaxed text-sky-900 dark:text-sky-200">
+        <p className="rounded-xl border border-sky-500/25 bg-sky-500/10 px-4 py-3 text-xs leading-relaxed text-sky-900 dark:text-sky-200">
           Mẹo gọn: Trong Google Calendar, bạn nên tạo một lịch phụ riêng tên là{' '}
           <strong>Tập Gym</strong> rồi nhập file <code>.ics</code> vào lịch đó để không bị lẫn với lịch học Bách Khoa và dễ bật/tắt khi cần.
         </p>
       </section>
 
       {/* Browser Notifications Card */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
+      <section className="card-surface p-5 space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <Bell className="h-5 w-5" />
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Bell className="h-5 w-5" aria-hidden={true} />
             </div>
             <div>
               <h2

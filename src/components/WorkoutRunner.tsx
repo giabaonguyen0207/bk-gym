@@ -510,13 +510,21 @@ export function WorkoutRunner({
       }`}
     >
       {/* Top Bar */}
-      <header className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
+      <header className="card-surface relative overflow-hidden p-5 sm:p-6 space-y-4">
+        <div
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-emerald-500"
+          aria-hidden={true}
+        />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/35 bg-orange-500/15 px-3 py-1 text-xs font-bold text-orange-700 dark:text-orange-300">
+              <span
+                className="h-2 w-2 rounded-full bg-orange-500 animate-pulse motion-reduce:animate-none"
+                aria-hidden={true}
+              />
               Buổi tập đang diễn ra • ~{template.estimatedMinutes} phút
             </span>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h1 className="font-display text-2xl font-extrabold uppercase tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               {template.title}
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -526,16 +534,50 @@ export function WorkoutRunner({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden={true} />
             Thoát buổi tập
           </button>
         </div>
 
-        <p className="rounded-xl bg-slate-100 dark:bg-slate-800/80 px-3.5 py-2 text-xs text-slate-700 dark:text-slate-300">
-          Giai đoạn {phaseDef.number}: {phaseDef.repRestNote}
-        </p>
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-slate-600 dark:text-slate-300">
+                Tiến độ buổi tập • Giai đoạn {phaseDef.number}: {phaseDef.repRestNote}
+              </span>
+              <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                {summary.completedSets}/{summary.totalSets} set
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-orange-500 to-emerald-500 transition-all duration-300"
+                style={{
+                  width: `${
+                    summary.totalSets > 0
+                      ? Math.min(
+                          100,
+                          Math.round(
+                            (summary.completedSets / summary.totalSets) * 100,
+                          ),
+                        )
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+          <div className="card-muted flex items-center gap-2 px-3.5 py-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Tổng tạ
+            </span>
+            <span className="font-display text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
+              {summary.totalVolumeKg.toLocaleString('vi-VN')} kg
+            </span>
+          </div>
+        </div>
       </header>
 
       {/* Collapsible Warm-up Checklist */}
@@ -616,17 +658,20 @@ export function WorkoutRunner({
             <section
               key={item.slotIndex}
               data-testid="workout-exercise-card"
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4"
+              className="card-surface p-5 space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    <span className="font-display inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-sm font-extrabold text-orange-700 dark:text-orange-400">
+                      {String(item.slotIndex + 1).padStart(2, '0')}
+                    </span>
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
                       {displayName}
                     </h2>
                     {hasNewPr && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                        <Award className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                        <Award className="h-3.5 w-3.5" aria-hidden={true} />
                         Kỷ lục mới (PR)
                       </span>
                     )}
@@ -823,9 +868,9 @@ export function WorkoutRunner({
         <button
           type="button"
           onClick={handleFinishWorkout}
-          className="flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-500 transition-colors"
+          className="btn-success flex w-full min-h-[50px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm"
         >
-          <Check className="h-5 w-5" />
+          <Check className="h-5 w-5" aria-hidden={true} />
           Hoàn thành buổi tập
         </button>
       </section>
@@ -836,22 +881,58 @@ export function WorkoutRunner({
           data-testid="rest-timer-bar"
           role="region"
           aria-label="Đồng hồ nghỉ giữa hiệp"
-          className="fixed inset-x-0 bottom-0 md:left-64 z-40 border-t border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-lg"
+          className={`fixed inset-x-0 bottom-0 md:left-64 z-40 border-t-2 ${
+            restTimer.remainingSeconds === 0
+              ? 'border-emerald-500'
+              : 'border-orange-500'
+          } bg-[#090E1A]/95 text-slate-100 backdrop-blur-xl px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_32px_rgba(0,0,0,0.45)]`}
         >
+          <div
+            className="mx-auto mb-2.5 h-1 max-w-4xl overflow-hidden rounded-full bg-slate-800"
+            aria-hidden={true}
+          >
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                restTimer.remainingSeconds === 0
+                  ? 'bg-emerald-400'
+                  : 'bg-orange-500'
+              }`}
+              style={{
+                width: `${
+                  restTimer.totalSeconds > 0
+                    ? Math.min(
+                        100,
+                        Math.round(
+                          ((restTimer.totalSeconds - restTimer.remainingSeconds) /
+                            restTimer.totalSeconds) *
+                            100,
+                        ),
+                      )
+                    : 100
+                }%`,
+              }}
+            />
+          </div>
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                <Clock className="h-5 w-5" />
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                  restTimer.remainingSeconds === 0
+                    ? 'bg-emerald-500/20 text-emerald-400'
+                    : 'bg-orange-500/20 text-orange-400'
+                }`}
+              >
+                <Clock className="h-5 w-5" aria-hidden={true} />
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] font-medium text-slate-400">
                   Nghỉ giữa hiệp • {restTimer.exerciseName}
                 </p>
                 <p
-                  className={`text-2xl font-bold tabular-nums leading-tight ${
+                  className={`font-display text-4xl font-extrabold tabular-nums leading-none ${
                     restTimer.remainingSeconds === 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-900 dark:text-slate-100'
+                      ? 'text-emerald-400'
+                      : 'text-white'
                   }`}
                 >
                   {formatCountdown(restTimer.remainingSeconds)}
@@ -863,30 +944,30 @@ export function WorkoutRunner({
               <button
                 type="button"
                 onClick={() => handleAdjustTimer(-15)}
-                className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-100 hover:bg-slate-700 transition-colors"
               >
                 -15s
               </button>
               <button
                 type="button"
                 onClick={() => handleAdjustTimer(15)}
-                className="min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-100 hover:bg-slate-700 transition-colors"
               >
                 +15s
               </button>
               <button
                 type="button"
                 onClick={handleToggleTimerPause}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 transition-colors"
               >
                 {restTimer.paused ? (
                   <>
-                    <Play className="h-4 w-4" />
+                    <Play className="h-4 w-4" aria-hidden={true} />
                     Tiếp tục
                   </>
                 ) : (
                   <>
-                    <Pause className="h-4 w-4" />
+                    <Pause className="h-4 w-4" aria-hidden={true} />
                     Tạm dừng
                   </>
                 )}
@@ -894,9 +975,9 @@ export function WorkoutRunner({
               <button
                 type="button"
                 onClick={() => setRestTimer(null)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 px-3.5 py-2 text-xs font-semibold text-white dark:text-slate-900 hover:opacity-90"
+                className="btn-energy inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs"
               >
-                <SkipForward className="h-4 w-4" />
+                <SkipForward className="h-4 w-4" aria-hidden={true} />
                 Bỏ qua
               </button>
             </div>

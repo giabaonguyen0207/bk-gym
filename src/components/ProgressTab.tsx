@@ -465,19 +465,25 @@ export function ProgressTab() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Tiến độ
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-            Tuần {currentWeek}/52 • Giai đoạn {schedule.currentPhase}:{' '}
-            {activePhaseDef.title}
-          </p>
-        </div>
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
-          Hiện tại: {profile.currentWeightKg} kg → Mục tiêu:{' '}
-          {profile.targetWeightKg} kg
+      <header className="card-surface relative overflow-hidden p-5 sm:p-6">
+        <div
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-emerald-500 to-violet-500"
+          aria-hidden={true}
+        />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-display text-3xl font-extrabold uppercase leading-none tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              Tiến độ
+            </h1>
+            <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
+              Tuần {currentWeek}/52 • Giai đoạn {schedule.currentPhase}:{' '}
+              {activePhaseDef.title}
+            </p>
+          </div>
+          <div className="rounded-xl border border-orange-500/35 bg-orange-500/15 px-3.5 py-2 text-xs font-bold text-orange-700 dark:text-orange-300 tabular-nums">
+            Hiện tại: {profile.currentWeightKg} kg → Mục tiêu:{' '}
+            {profile.targetWeightKg} kg
+          </div>
         </div>
       </header>
 
@@ -486,11 +492,14 @@ export function ProgressTab() {
         <section
           role="region"
           aria-label="Gợi ý tuần Deload"
-          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3"
+          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 sm:p-5 space-y-3"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle
+                className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden={true}
+              />
               <div>
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   Gợi ý tuần Deload phục hồi
@@ -505,7 +514,7 @@ export function ProgressTab() {
             <button
               type="button"
               onClick={() => actions.markDeloadCompleted()}
-              className="min-h-[44px] shrink-0 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-500 transition-colors"
+              className="min-h-[44px] shrink-0 cursor-pointer rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
             >
               Đã hoàn thành tuần Deload
             </button>
@@ -514,9 +523,9 @@ export function ProgressTab() {
       )}
 
       {/* 4-Phase Roadmap & Goal Mode */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-5">
+      <section className="card-surface p-5 sm:p-6 space-y-5">
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Lộ trình 4 giai đoạn (52 tuần)
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -532,25 +541,31 @@ export function ProgressTab() {
             return (
               <article
                 key={num}
-                className={`rounded-xl border p-4 space-y-2.5 transition-colors ${
+                className={`rounded-xl border p-4 space-y-2.5 transition-all duration-150 ${
                   isActive
-                    ? 'border-emerald-500/60 bg-emerald-500/10'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60'
+                    ? 'border-orange-500/60 bg-orange-500/10 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0D1424]/70'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <p
+                      className={`text-xs font-bold ${
+                        isActive
+                          ? 'text-orange-700 dark:text-orange-400'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
                       Tuần {phase.weekRange[0]}–{phase.weekRange[1]} •{' '}
                       {phase.defaultSessions} buổi/tuần
                     </p>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    <h3 className="font-display mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">
                       Giai đoạn {num}: {phase.title}
                     </h3>
                   </div>
                   {isActive && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                      <CheckCircle2 className="h-3 w-3" />
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-500 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden={true} />
                       Đang áp dụng
                     </span>
                   )}
@@ -572,10 +587,10 @@ export function ProgressTab() {
                       actions.setPhase(num, true);
                     }
                   }}
-                  className={`min-h-[44px] w-full rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`min-h-[44px] w-full rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                     isActive
-                      ? 'border-emerald-500 bg-emerald-600 text-white cursor-default'
-                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400'
+                      ? 'border-orange-500 bg-orange-500 text-slate-950 cursor-default'
+                      : 'cursor-pointer border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-orange-500 hover:text-orange-600 dark:hover:text-orange-400'
                   }`}
                 >
                   {isActive
@@ -609,10 +624,10 @@ export function ProgressTab() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => actions.updateProfile({ goalMode: opt.value })}
-                  className={`min-h-[44px] rounded-xl border p-3 text-left transition-colors ${
+                  className={`min-h-[48px] cursor-pointer rounded-xl border p-3 text-left transition-all duration-150 ${
                     active
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'border-orange-500 bg-orange-500/15 text-orange-800 dark:text-orange-200 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1424]/70 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   <p className="text-xs font-bold">{opt.label}</p>
@@ -622,44 +637,44 @@ export function ProgressTab() {
             })}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3">
+          <div className="card-muted grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5">
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Calo mục tiêu
               </p>
               <p
                 data-testid="progress-target-calories"
-                className="text-sm font-bold tabular-nums text-slate-900 dark:text-white"
+                className="font-display text-2xl font-extrabold tabular-nums text-orange-600 dark:text-orange-400"
               >
                 {macroTargets.calories} kcal
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {profile.manualMacroOverride.enabled
                   ? 'Đạm (thủ công)'
                   : 'Đạm (1.9g/kg)'}
               </p>
               <p
                 data-testid="progress-target-protein"
-                className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400"
+                className="font-display text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400"
               >
                 {macroTargets.proteinG}g
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Tinh bột (Carbs)
               </p>
-              <p className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="font-display text-2xl font-extrabold tabular-nums text-sky-600 dark:text-sky-400">
                 {macroTargets.carbsG}g
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 Chất béo (Fat)
               </p>
-              <p className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+              <p className="font-display text-2xl font-extrabold tabular-nums text-violet-600 dark:text-violet-400">
                 {macroTargets.fatG}g
               </p>
             </div>
@@ -668,9 +683,9 @@ export function ProgressTab() {
       </section>
 
       {/* Morning Weight Logger & SVG Chart */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-5">
+      <section className="card-surface p-5 sm:p-6 space-y-5">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Theo dõi cân nặng buổi sáng
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -715,7 +730,7 @@ export function ProgressTab() {
 
           <button
             type="submit"
-            className="min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+            className="btn-energy min-h-[44px] rounded-xl px-5 py-2 text-sm"
           >
             Lưu cân nặng
           </button>
@@ -772,11 +787,13 @@ export function ProgressTab() {
       <section className="grid gap-5 lg:grid-cols-2">
         <div
           data-testid="compound-pr-section"
-          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3"
+          className="card-surface p-5 space-y-3"
         >
-          <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-amber-500" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <Award className="h-4.5 w-4.5" aria-hidden={true} />
+            </div>
+            <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Kỷ lục bài đa khớp (PR)
             </h2>
           </div>
@@ -784,34 +801,30 @@ export function ProgressTab() {
             Tính từ các hiệp bạn đã đánh dấu hoàn thành khi tập.
           </p>
 
-          <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="grid gap-2 sm:grid-cols-2">
             {compoundPrs.map((item) => (
               <div
                 key={item.exerciseId}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                className="card-muted flex items-center justify-between gap-2.5 px-3.5 py-3 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <p className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
                     {item.nameVi}
+                    {item.nameEn ? ` (${item.nameEn})` : ''}
                   </p>
-                  {item.nameEn && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {item.nameEn}
-                    </p>
-                  )}
                 </div>
                 {item.pr ? (
                   <div className="shrink-0 text-right tabular-nums">
-                    <p className="font-bold text-emerald-600 dark:text-emerald-400">
+                    <p className="font-display text-base font-extrabold text-emerald-600 dark:text-emerald-400 leading-tight">
                       {item.pr.weightKg} kg × {item.pr.reps} rep
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                       {item.pr.date}
                     </p>
                   </div>
                 ) : (
-                  <span className="shrink-0 text-slate-400 dark:text-slate-500">
-                    Chưa có dữ liệu
+                  <span className="shrink-0 text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                    Chưa có
                   </span>
                 )}
               </div>
@@ -873,7 +886,7 @@ export function ProgressTab() {
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Hồ sơ cá nhân &amp; Cài đặt
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -886,32 +899,32 @@ export function ProgressTab() {
           <div
             role="group"
             aria-label="Chế độ giao diện"
-            className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-1"
+            className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#0D1424] p-1"
           >
             <button
               type="button"
               aria-pressed={uiPreferences.theme === 'dark'}
               onClick={() => actions.setTheme('dark')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all duration-150 ${
                 uiPreferences.theme === 'dark'
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <Moon className="h-3.5 w-3.5" />
+              <Moon className="h-3.5 w-3.5" aria-hidden={true} />
               Tối (Dark)
             </button>
             <button
               type="button"
               aria-pressed={uiPreferences.theme === 'light'}
               onClick={() => actions.setTheme('light')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all duration-150 ${
                 uiPreferences.theme === 'light'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'bg-orange-500 text-slate-950 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <Sun className="h-3.5 w-3.5" />
+              <Sun className="h-3.5 w-3.5" aria-hidden={true} />
               Sáng (Light)
             </button>
           </div>
@@ -1202,9 +1215,9 @@ export function ProgressTab() {
       </section>
 
       {/* Backup, Import & Reset */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+      <section className="card-surface p-5 sm:p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Sao lưu, Khôi phục &amp; Đặt lại dữ liệu
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1217,14 +1230,14 @@ export function ProgressTab() {
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+            className="btn-success inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2.5 text-sm"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden={true} />
             Xuất dữ liệu sao lưu (.json)
           </button>
 
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-900 transition-colors">
-            <Upload className="h-4 w-4" />
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-700 focus-within:ring-2 focus-within:ring-orange-500 focus-within:ring-offset-2 dark:focus-within:ring-offset-slate-900 transition-colors">
+            <Upload className="h-4 w-4" aria-hidden={true} />
             <span>Nhập dữ liệu sao lưu JSON</span>
             <input
               id="backup-file-input"
@@ -1356,18 +1369,20 @@ export function ProgressTab() {
       {/* 3-Step Quick Guide */}
       <section
         data-testid="quick-guide-section"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4"
+        className="card-surface p-5 sm:p-6 space-y-4"
       >
-        <div className="flex items-center gap-2">
-          <Smartphone className="h-5 w-5 text-emerald-500" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400">
+            <Smartphone className="h-4.5 w-4.5" aria-hidden={true} />
+          </div>
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Hướng dẫn nhanh 3 bước cho iPhone &amp; Google Calendar
           </h2>
         </div>
 
         <ol className="grid gap-3 md:grid-cols-3">
-          <li className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1.5">
-            <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          <li className="card-muted p-4 space-y-1.5">
+            <p className="text-xs font-bold text-orange-600 dark:text-orange-400">
               Bước 1 • Cài lên Màn hình chính iPhone
             </p>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -1378,8 +1393,8 @@ export function ProgressTab() {
             </p>
           </li>
 
-          <li className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1.5">
-            <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          <li className="card-muted p-4 space-y-1.5">
+            <p className="text-xs font-bold text-orange-600 dark:text-orange-400">
               Bước 2 • Đồng bộ Google Calendar
             </p>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -1399,8 +1414,8 @@ export function ProgressTab() {
             </p>
           </li>
 
-          <li className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1.5">
-            <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+          <li className="card-muted p-4 space-y-1.5">
+            <p className="text-xs font-bold text-orange-600 dark:text-orange-400">
               Bước 3 • Chuyển dữ liệu PC ↔ iPhone
             </p>
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">

@@ -115,8 +115,14 @@ export function HomeMealBuilder({
     <div className="space-y-4">
       {/* Step 1: Rice Bowls */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          1. Chọn lượng cơm trắng
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          <span
+            className="font-display inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-xs font-extrabold text-orange-700 dark:text-orange-400"
+            aria-hidden={true}
+          >
+            1
+          </span>
+          Chọn lượng cơm trắng
         </p>
         <div className="grid grid-cols-4 gap-2">
           {RICE_BOWL_OPTIONS.map((bowls) => {
@@ -127,10 +133,10 @@ export function HomeMealBuilder({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRiceBowls(bowls)}
-                className={`min-h-[44px] rounded-xl border px-2 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-2 py-2 font-display text-sm font-bold tracking-wide transition-all duration-150 ${
                   active
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'border-orange-500 bg-orange-500/15 text-orange-700 dark:text-orange-300 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 {bowls} chén
@@ -142,12 +148,18 @@ export function HomeMealBuilder({
 
       {/* Step 2: 1–2 Savory Home Dishes */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            2. Chọn 1–2 món mặn ({dishes.length}/2)
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            <span
+              className="font-display inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-xs font-extrabold text-orange-700 dark:text-orange-400"
+              aria-hidden={true}
+            >
+              2
+            </span>
+            Chọn 1–2 món mặn ({dishes.length}/2)
           </p>
           {dishes.length >= 2 && (
-            <span className="text-[11px] text-amber-600 dark:text-amber-400">
+            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
               Chọn thêm sẽ thay món cũ nhất
             </span>
           )}
@@ -162,22 +174,31 @@ export function HomeMealBuilder({
                 type="button"
                 aria-pressed={Boolean(selected)}
                 onClick={() => handleToggleDish(dish.id)}
-                className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                className={`flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-all duration-150 ${
                   selected
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <div className="min-w-0">
-                  <p className="font-semibold truncate">{dish.name}</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                    {dish.calories} kcal • {dish.proteinG}g đạm
+                  <p className="font-bold truncate">{dish.name}</p>
+                  <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                    {dish.calories} kcal •{' '}
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {dish.proteinG}g đạm
+                    </span>
                   </p>
                 </div>
                 {selected ? (
-                  <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <Check
+                    className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden={true}
+                  />
                 ) : (
-                  <Plus className="h-4 w-4 shrink-0 text-slate-400" />
+                  <Plus
+                    className="h-4 w-4 shrink-0 text-slate-400"
+                    aria-hidden={true}
+                  />
                 )}
               </button>
             );
@@ -185,14 +206,14 @@ export function HomeMealBuilder({
         </div>
 
         {dishes.length > 0 && (
-          <div className="space-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3">
+          <div className="card-muted space-y-2.5 p-3">
             {dishes.map((selected) => {
               const food = foodsById[selected.foodId];
               if (!food) return null;
               return (
                 <div key={selected.foodId} className="space-y-1.5">
                   <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
-                    Khẩu phần: <span className="font-semibold">{food.name}</span>
+                    Khẩu phần: <span className="font-bold">{food.name}</span>
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     {PORTION_OPTIONS.map((option) => {
@@ -205,9 +226,9 @@ export function HomeMealBuilder({
                           onClick={() =>
                             handleSetDishSize(selected.foodId, option.value)
                           }
-                          className={`min-h-[44px] rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+                          className={`min-h-[44px] cursor-pointer rounded-lg border px-2 py-1.5 text-xs font-bold transition-colors ${
                             isSizeActive
-                              ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                              ? 'border-orange-500 bg-orange-500/20 text-orange-800 dark:text-orange-300'
                               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
@@ -225,18 +246,24 @@ export function HomeMealBuilder({
 
       {/* Step 3: Optional Soup / Veggie */}
       <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          3. Canh / Rau ăn kèm (tuỳ chọn)
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          <span
+            className="font-display inline-flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/20 text-xs font-extrabold text-orange-700 dark:text-orange-400"
+            aria-hidden={true}
+          >
+            3
+          </span>
+          Canh / Rau ăn kèm (tùy chọn)
         </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             aria-pressed={soupVegId === null}
             onClick={() => setSoupVegId(null)}
-            className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+            className={`min-h-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
               soupVegId === null
-                ? 'border-slate-400 dark:border-slate-500 bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300'
+                ? 'border-slate-400 dark:border-slate-500 bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-slate-100'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             Không canh/rau
@@ -251,13 +278,13 @@ export function HomeMealBuilder({
                 onClick={() =>
                   setSoupVegId((prev) => (prev === item.id ? null : item.id))
                 }
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                <Soup className="h-3.5 w-3.5 shrink-0" />
+                <Soup className="h-3.5 w-3.5 shrink-0" aria-hidden={true} />
                 <span>{item.name}</span>
               </button>
             );
@@ -266,22 +293,25 @@ export function HomeMealBuilder({
       </div>
 
       {/* Live Macro Preview & Submit */}
-      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-3">
+      <div className="rounded-xl border border-orange-500/35 bg-gradient-to-br from-orange-500/10 to-emerald-500/5 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+          <span className="font-bold text-orange-800 dark:text-orange-300">
             Ước tính bữa cơm nhà
           </span>
           <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
-            {preview.calories} kcal • Đạm {preview.proteinG}g • Tinh bột{' '}
-            {preview.carbsG}g • Béo {preview.fatG}g
+            {preview.calories} kcal •{' '}
+            <span className="text-emerald-700 dark:text-emerald-400">
+              Đạm {preview.proteinG}g
+            </span>{' '}
+            • Tinh bột {preview.carbsG}g • Béo {preview.fatG}g
           </span>
         </div>
         <button
           type="button"
           onClick={handleLogMeal}
-          className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+          className="btn-energy flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm"
         >
-          <Utensils className="h-4 w-4" />
+          <Utensils className="h-4 w-4" aria-hidden={true} />
           <span>Ghi bữa cơm nhà</span>
         </button>
       </div>

@@ -220,21 +220,26 @@ function StickyMacroMetric({
   const percent = Math.min(100, Math.round((current / safeTarget) * 100));
 
   return (
-    <div className="space-y-1">
+    <div className="card-muted space-y-1 p-2 sm:p-2.5">
       <div className="flex items-baseline justify-between gap-1 text-[11px]">
-        <span className="font-medium text-slate-600 dark:text-slate-300 truncate">
+        <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
           {label}
         </span>
         <span
           data-testid={testId}
-          className="font-bold tabular-nums text-slate-900 dark:text-slate-100 shrink-0"
+          className="font-display text-xs sm:text-sm font-extrabold tabular-nums text-slate-900 dark:text-white whitespace-nowrap shrink-0"
         >
-          {current} / {target} {unit}
+          {current}/{target} {unit}
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <div className="h-1.5 sm:h-2 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
         <div
-          className={`h-full rounded-full transition-all ${barColor}`}
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={target}
+          aria-valuenow={current}
+          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -428,25 +433,29 @@ export function NutritionTab() {
       {/* Sticky Top Nutrition Summary Header */}
       <section
         aria-label="Tổng dinh dưỡng trong ngày"
-        className="sticky top-0 z-20 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur py-1"
+        className="sticky top-0 z-20 bg-slate-50/95 dark:bg-[#090E1A]/95 backdrop-blur-xl py-1"
       >
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-4 shadow-md space-y-3">
+        <div className="card-surface relative overflow-hidden bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl p-3 sm:p-4 space-y-2 sm:space-y-3">
+          <div
+            className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-orange-500 via-emerald-500 to-sky-500"
+            aria-hidden={true}
+          />
           {/* Date Switcher & Verdict Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 aria-label="Ngày trước"
                 onClick={() => setSelectedDate((prev) => addDays(prev, -1))}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-5 w-5" aria-hidden={true} />
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
                 data-testid="selected-date-label"
-                className="min-h-[44px] rounded-xl px-3 py-2 text-sm font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="font-display min-h-[44px] cursor-pointer rounded-xl px-2.5 py-1.5 text-base sm:text-lg font-extrabold uppercase tracking-wide text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
               >
                 {formatVietnameseDateLabel(selectedDate, todayStr)}
               </button>
@@ -454,47 +463,51 @@ export function NutritionTab() {
                 type="button"
                 aria-label="Ngày sau"
                 onClick={() => setSelectedDate((prev) => addDays(prev, 1))}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-5 w-5" aria-hidden={true} />
               </button>
             </div>
 
             <div
               data-testid="nutrition-verdict-summary"
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-1.5 sm:gap-2"
             >
               <span
-                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_BADGE_CLASSES[evaluation.status]}`}
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-bold ${STATUS_BADGE_CLASSES[evaluation.status]}`}
               >
                 {evaluation.label}
               </span>
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="hidden sm:inline text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
                 {formatVerdictDetail(evaluation, isToday)}
               </span>
             </div>
           </div>
 
+          <p className="sm:hidden text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums leading-snug">
+            {formatVerdictDetail(evaluation, isToday)}
+          </p>
+
           {/* 4 Macro Progress Bars */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
             <StickyMacroMetric
               label="Calo"
               current={totals.calories}
               target={macroTargets.calories}
               unit="kcal"
-              barColor="bg-emerald-500"
+              barColor="bg-orange-500"
               testId="sticky-calories"
             />
             <StickyMacroMetric
-              label="Đạm (Protein)"
+              label="Đạm"
               current={totals.proteinG}
               target={macroTargets.proteinG}
               unit="g"
-              barColor="bg-amber-500"
+              barColor="bg-emerald-500"
               testId="sticky-protein"
             />
             <StickyMacroMetric
-              label="Tinh bột (Carbs)"
+              label="Tinh bột"
               current={totals.carbsG}
               target={macroTargets.carbsG}
               unit="g"
@@ -502,11 +515,11 @@ export function NutritionTab() {
               testId="sticky-carbs"
             />
             <StickyMacroMetric
-              label="Chất béo (Fat)"
+              label="Chất béo"
               current={totals.fatG}
               target={macroTargets.fatG}
               unit="g"
-              barColor="bg-rose-500"
+              barColor="bg-violet-500"
               testId="sticky-fat"
             />
           </div>
@@ -514,9 +527,9 @@ export function NutritionTab() {
       </section>
 
       {/* Day Style Filter */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
+      <section className="card-surface p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Kiểu ăn trong ngày
           </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -532,10 +545,10 @@ export function NutritionTab() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleDayFilterChange(option.value)}
-                className={`min-h-[44px] rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[44px] cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition-all duration-150 ${
                   active
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'border-orange-500 bg-orange-500/15 text-orange-700 dark:text-orange-300 shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 {option.label}
@@ -547,7 +560,7 @@ export function NutritionTab() {
 
       {/* 4 Meal Slot Cards */}
       <section className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
           Ghi bữa ăn &amp; Gợi ý theo thiếu hụt
         </h2>
 
@@ -607,7 +620,7 @@ export function NutritionTab() {
                 {!isCollapsed && (
                   <>
                     {/* Mode Switcher */}
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 p-1">
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 dark:bg-[#0D1424] p-1 border border-slate-200/70 dark:border-slate-800/80">
                       <button
                         type="button"
                         aria-pressed={mode === 'outside'}
@@ -617,10 +630,10 @@ export function NutritionTab() {
                             [slotInfo.id]: 'outside',
                           }))
                         }
-                        className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                        className={`min-h-[44px] cursor-pointer rounded-lg px-3 py-2 text-xs font-bold transition-all duration-150 ${
                           mode === 'outside'
-                            ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                            ? 'bg-orange-500 text-slate-950 shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         Ăn ngoài (Gợi ý)
@@ -634,10 +647,10 @@ export function NutritionTab() {
                             [slotInfo.id]: 'home',
                           }))
                         }
-                        className={`min-h-[44px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                        className={`min-h-[44px] cursor-pointer rounded-lg px-3 py-2 text-xs font-bold transition-all duration-150 ${
                           mode === 'home'
-                            ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'
+                            ? 'bg-orange-500 text-slate-950 shadow-sm'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         Cơm nhà (Ghi nhanh)
@@ -764,11 +777,11 @@ export function NutritionTab() {
       {/* Muscle-building Food Library */}
       <section
         data-testid="food-library-section"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4"
+        className="card-surface p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Thư viện thực phẩm tăng cơ
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -865,18 +878,35 @@ export function NutritionTab() {
             {filteredLibraryFoods.map((food) => (
               <div
                 key={food.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-3.5"
+                className="card-muted flex flex-col justify-between gap-3 p-4 hover:border-orange-500/35 transition-colors"
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {food.name}
                     </h3>
-                    {food.isCustom && (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        Món của riêng tôi
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          food.role === 'protein'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : food.role === 'carbs'
+                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                              : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                        }`}
+                      >
+                        {food.role === 'protein'
+                          ? 'Đạm xây cơ'
+                          : food.role === 'carbs'
+                            ? 'Tinh bột'
+                            : 'Béo & Phục hồi'}
                       </span>
-                    )}
+                      {food.isCustom && (
+                        <span className="rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
+                          Món của riêng tôi
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Khẩu phần: {food.servingLabel}
@@ -886,10 +916,16 @@ export function NutritionTab() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80 dark:border-slate-800">
-                  <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
-                    {food.calories} kcal • P {food.proteinG}g • C {food.carbsG}g •
-                    F {food.fatG}g
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                  <span className="text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                    <span className="text-orange-600 dark:text-orange-400">
+                      {food.calories} kcal
+                    </span>{' '}
+                    •{' '}
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      P {food.proteinG}g
+                    </span>{' '}
+                    • C {food.carbsG}g • F {food.fatG}g
                   </span>
                   <button
                     type="button"
@@ -899,7 +935,7 @@ export function NutritionTab() {
                         buildFoodLogEntry(food, libraryTargetSlot, 1, true),
                       )
                     }
-                    className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+                    className="btn-energy inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3.5 py-2 text-xs"
                   >
                     <span>
                       {isToday ? '+ Thêm vào hôm nay' : '+ Thêm vào ngày này'}
@@ -913,9 +949,9 @@ export function NutritionTab() {
       </section>
 
       {/* Custom Food Form */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+      <section className="card-surface p-5 sm:p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Thêm món tùy chỉnh
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1121,9 +1157,9 @@ export function NutritionTab() {
 
           <button
             type="submit"
-            className="flex w-full sm:w-auto min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+            className="btn-energy flex w-full sm:w-auto min-h-[46px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden={true} />
             <span>Thêm món tùy chỉnh</span>
           </button>
         </form>
@@ -1132,13 +1168,13 @@ export function NutritionTab() {
       {/* Grouped Daily Meal Log */}
       <section
         data-testid="grouped-meal-log"
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4"
+        className="card-surface p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Nhật ký ăn uống theo bữa
           </h2>
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
             Tổng {dayEntries.length} món đã ghi
           </span>
         </div>

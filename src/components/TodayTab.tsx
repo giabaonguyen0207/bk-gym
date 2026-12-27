@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   CheckCircle2,
   Droplets,
   Dumbbell,
@@ -33,12 +34,12 @@ import type { TabId } from './Layout';
 
 const STATUS_BADGE_CLASSES: Record<NutritionStatus, string> = {
   under:
-    'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
   low_protein_high_cal:
-    'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
   on_target:
-    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-  over: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+  over: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35',
 };
 
 const RECOVERY_CHECKLIST = [
@@ -77,6 +78,7 @@ function MacroProgressBar({
   target,
   unit,
   barClassName,
+  dotClassName,
   valueTestId,
 }: {
   label: string;
@@ -84,6 +86,7 @@ function MacroProgressBar({
   target: number;
   unit: string;
   barClassName: string;
+  dotClassName: string;
   valueTestId?: string;
 }) {
   const safeTarget = Math.max(1, target);
@@ -91,27 +94,91 @@ function MacroProgressBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-slate-600 dark:text-slate-300">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+          <span
+            className={`h-2 w-2 rounded-full ${dotClassName}`}
+            aria-hidden={true}
+          />
           {label}
         </span>
         <span
           data-testid={valueTestId}
-          className="font-semibold tabular-nums text-slate-900 dark:text-slate-100"
+          className="font-bold tabular-nums text-slate-900 dark:text-slate-100"
         >
           {current} / {target} {unit}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
         <div
           role="progressbar"
           aria-label={label}
           aria-valuemin={0}
           aria-valuemax={target}
           aria-valuenow={current}
-          className={`h-full rounded-full transition-all ${barClassName}`}
+          className={`h-full rounded-full transition-all duration-300 ${barClassName}`}
           style={{ width: `${percent}%` }}
         />
+      </div>
+    </div>
+  );
+}
+
+function CalorieRing({
+  current,
+  target,
+  status,
+}: {
+  current: number;
+  target: number;
+  status: NutritionStatus;
+}) {
+  const safeTarget = Math.max(1, target);
+  const rawPercent = Math.round((current / safeTarget) * 100);
+  const clamped = Math.min(100, Math.max(0, rawPercent));
+  const radius = 38;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (clamped / 100) * circumference;
+  const strokeClass =
+    status === 'on_target'
+      ? 'stroke-emerald-500'
+      : status === 'over'
+        ? 'stroke-amber-500'
+        : 'stroke-orange-500';
+
+  return (
+    <div
+      className="relative flex h-24 w-24 shrink-0 items-center justify-center"
+      aria-hidden={true}
+    >
+      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+        <circle
+          cx="48"
+          cy="48"
+          r={radius}
+          fill="none"
+          strokeWidth="8"
+          className="stroke-slate-200 dark:stroke-slate-800"
+        />
+        <circle
+          cx="48"
+          cy="48"
+          r={radius}
+          fill="none"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          className={`transition-all duration-300 ${strokeClass}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="font-display text-2xl font-extrabold leading-none text-slate-900 dark:text-white">
+          {rawPercent}%
+        </span>
+        <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Calo
+        </span>
       </div>
     </div>
   );
@@ -126,8 +193,13 @@ export function TodayTab({
   onNavigateTab: (tab: TabId) => void;
 }) {
   const { state, todayStr, macroTargets, actions } = useAppState();
-  const { schedule, profile, workoutHistory, nutritionLogsByDate, dailyHabitsByDate } =
-    state;
+  const {
+    schedule,
+    profile,
+    workoutHistory,
+    nutritionLogsByDate,
+    dailyHabitsByDate,
+  } = state;
 
   const currentWeek = getCurrentWeekNumber(profile.startDate, todayStr);
   const clampedWeek = Math.min(52, currentWeek);
@@ -178,60 +250,78 @@ export function TodayTab({
 
   return (
     <div className="space-y-5">
-      {/* Header & Streak Summary */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+      {/* Athletic Hero Header & Bento KPI Strip */}
+      <section className="card-surface relative overflow-hidden p-5 sm:p-6">
+        <div
+          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-emerald-500"
+          aria-hidden={true}
+        />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="inline-flex items-center rounded-full border border-orange-500/35 bg-orange-500/15 px-3 py-1 text-xs font-bold text-orange-700 dark:text-orange-400">
                 Giai đoạn {schedule.currentPhase}
               </span>
-              <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tuần {clampedWeek}/52
               </span>
               {schedule.examWeekMode && (
-                <span className="inline-flex items-center rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
                   Chế độ Tuần thi
                 </span>
               )}
               {isDeloadSuggested && (
-                <span className="inline-flex items-center rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
                   Tuần gợi ý Deload
                 </span>
               )}
             </div>
-            <h1 className="mt-2.5 text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="font-display mt-3 text-3xl font-extrabold uppercase leading-none tracking-tight text-slate-900 dark:text-white sm:text-4xl">
               Hôm nay
             </h1>
-            <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
               {phaseDef.title} • {phaseDef.repRestNote}
             </p>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3 border border-slate-200/70 dark:border-slate-800/80">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3.5">
+          <div className="card-muted p-3 sm:p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Buổi tuần này
             </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+            <p className="font-display mt-1 text-2xl font-extrabold leading-none text-slate-900 dark:text-white sm:text-3xl">
               {streaks.completedThisWeek}/{streaks.targetThisWeek}
             </p>
+            <div className="mt-2 flex items-center gap-1" aria-hidden={true}>
+              {Array.from({ length: Math.max(1, streaks.targetThisWeek) }).map(
+                (_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-1.5 flex-1 rounded-full transition-colors ${
+                      idx < streaks.completedThisWeek
+                        ? 'bg-emerald-500'
+                        : 'bg-slate-200 dark:bg-slate-700'
+                    }`}
+                  />
+                ),
+              )}
+            </div>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3 border border-slate-200/70 dark:border-slate-800/80">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="card-muted border-orange-500/20 p-3 sm:p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Chuỗi tuần đạt
             </p>
-            <p className="mt-1 flex items-center gap-1.5 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-              <Flame className="h-4 w-4 shrink-0" />
+            <p className="font-display mt-1 flex items-center gap-1 whitespace-nowrap text-xl font-extrabold leading-none text-orange-600 dark:text-orange-400 sm:gap-1.5 sm:text-3xl">
+              <Flame className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden={true} />
               <span>{streaks.weeklyStreak} tuần</span>
             </p>
           </div>
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 p-3 border border-slate-200/70 dark:border-slate-800/80">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="card-muted border-emerald-500/20 p-3 sm:p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Chuỗi check-in
             </p>
-            <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+            <p className="font-display mt-1 whitespace-nowrap text-xl font-extrabold leading-none text-emerald-600 dark:text-emerald-400 sm:text-3xl">
               {streaks.dailyCheckInStreak} ngày
             </p>
           </div>
@@ -242,26 +332,30 @@ export function TodayTab({
       {phasePrompt && (
         <section
           aria-label="Gợi ý chuyển giai đoạn"
-          className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 dark:bg-emerald-500/10"
+          className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 sm:p-5"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">
+                <Sparkles className="h-5 w-5" aria-hidden={true} />
+              </div>
               <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
                   Đã đến lúc chuyển sang {phasePrompt.label}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                  Bạn đã bước vào tuần {phasePrompt.currentWeek}. Nâng giai đoạn để
-                  cập nhật mục tiêu và lịch tập phù hợp hơn.
+                  Bạn đã bước vào tuần {phasePrompt.currentWeek}. Nâng giai đoạn
+                  để cập nhật mục tiêu và lịch tập phù hợp hơn.
                 </p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={() => actions.setPhase(phasePrompt.suggestedPhase, true)}
-                className="min-h-[44px] rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+                onClick={() =>
+                  actions.setPhase(phasePrompt.suggestedPhase, true)
+                }
+                className="btn-success min-h-[44px] rounded-xl px-4 py-2 text-sm"
               >
                 Chuyển ngay
               </button>
@@ -270,7 +364,7 @@ export function TodayTab({
                 onClick={() =>
                   actions.dismissPhasePrompt(phasePrompt.suggestedPhase)
                 }
-                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 Để sau
               </button>
@@ -280,25 +374,39 @@ export function TodayTab({
       )}
 
       {/* Today's Workout or Rest Day Card */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+      <section
+        className={`card-surface border-l-4 p-5 sm:p-6 ${
+          resolvedWorkout && workoutTemplate
+            ? completedToday
+              ? 'border-l-emerald-500'
+              : 'border-l-orange-500'
+            : 'border-l-emerald-500'
+        }`}
+      >
         {resolvedWorkout && workoutTemplate ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                    <Dumbbell className="h-4 w-4" />
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <span
+                    className={`inline-flex items-center gap-1.5 ${
+                      completedToday
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-orange-600 dark:text-orange-400'
+                    }`}
+                  >
+                    <Dumbbell className="h-4 w-4" aria-hidden={true} />
                     Buổi tập hôm nay
                   </span>
-                  <span>•</span>
-                  <span>
+                  <span aria-hidden={true}>•</span>
+                  <span className="tabular-nums">
                     {resolvedWorkout.slot.startTime} –{' '}
                     {resolvedWorkout.slot.endTime}
                   </span>
-                  <span>•</span>
+                  <span aria-hidden={true}>•</span>
                   <span>~{workoutTemplate.estimatedMinutes} phút</span>
                 </div>
-                <h2 className="mt-1.5 text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="font-display mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
                   {workoutTemplate.title}
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
@@ -307,32 +415,32 @@ export function TodayTab({
               </div>
 
               {completedToday && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden={true} />
                   Đã hoàn thành hôm nay
                 </span>
               )}
             </div>
 
             {resolvedWorkout.isDeloadSuggested && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-300">
                 Gợi ý tuần Deload: Giảm 20–30% mức tạ và giữ 2–3 rep dự trữ để
                 khớp và hệ thần kinh hồi phục.
               </div>
             )}
 
-            <ul className="grid gap-1.5 sm:grid-cols-2">
+            <ul className="grid gap-2 sm:grid-cols-2">
               {workoutTemplate.exercises.slice(0, 4).map((target) => {
                 const ex = EXERCISES_BY_ID[target.exerciseId];
                 return (
                   <li
                     key={target.exerciseId}
-                    className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-slate-950/70 px-3 py-2 text-xs border border-slate-200/70 dark:border-slate-800/80"
+                    className="card-muted flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                   >
-                    <span className="font-medium text-slate-800 dark:text-slate-200 pr-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {ex ? `${ex.nameVi} (${ex.nameEn})` : target.exerciseId}
                     </span>
-                    <span className="shrink-0 text-slate-500 dark:text-slate-400 tabular-nums">
+                    <span className="shrink-0 rounded-md bg-slate-200/70 dark:bg-slate-800 px-2 py-0.5 font-bold tabular-nums text-slate-700 dark:text-slate-300">
                       {target.sets} × {target.reps}
                     </span>
                   </li>
@@ -341,42 +449,50 @@ export function TodayTab({
             </ul>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Tổng {workoutTemplate.exercises.length} bài tập trong giáo án
               </span>
               <button
                 type="button"
                 onClick={() => onStartWorkout(resolvedWorkout.templateId)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 transition-colors"
+                className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm ${
+                  completedToday ? 'btn-success' : 'btn-energy'
+                }`}
               >
-                <Play className="h-4 w-4" />
+                <Play className="h-4 w-4 fill-current" aria-hidden={true} />
                 <span>Bắt đầu tập</span>
               </button>
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   Lịch hôm nay
                 </p>
-                <h2 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="font-display mt-0.5 text-2xl font-extrabold text-slate-900 dark:text-white">
                   Ngày nghỉ hồi phục
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('schedule')}
-                className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-orange-500/40 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
                 Xem lịch tập
               </button>
             </div>
-            <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+            <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
               {RECOVERY_CHECKLIST.map((tip) => (
-                <li key={tip} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                <li
+                  key={tip}
+                  className="card-muted flex items-start gap-2.5 px-3.5 py-2.5"
+                >
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"
+                    aria-hidden={true}
+                  />
                   <span>{tip}</span>
                 </li>
               ))}
@@ -386,86 +502,109 @@ export function TodayTab({
       </section>
 
       {/* Nutrition Evaluation & Quick Catch-up */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+      <section className="card-surface p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Utensils className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Utensils className="h-4.5 w-4.5" aria-hidden={true} />
+            </div>
+            <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
               Dinh dưỡng hôm nay
             </h2>
           </div>
           <span
-            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_BADGE_CLASSES[evaluation.status]}`}
+            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${STATUS_BADGE_CLASSES[evaluation.status]}`}
           >
             {evaluation.label}
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <MacroProgressBar
-            label="Calo"
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <CalorieRing
             current={totals.calories}
             target={macroTargets.calories}
-            unit="kcal"
-            barClassName={
-              evaluation.status === 'on_target'
-                ? 'bg-emerald-500'
-                : 'bg-amber-500'
-            }
-            valueTestId="consumed-calories"
+            status={evaluation.status}
           />
-          <MacroProgressBar
-            label="Đạm (Protein)"
-            current={totals.proteinG}
-            target={macroTargets.proteinG}
-            unit="g"
-            barClassName={
-              evaluation.proteinRatio >= 0.9
-                ? 'bg-emerald-500'
-                : 'bg-amber-500'
-            }
-            valueTestId="consumed-protein"
-          />
-          <MacroProgressBar
-            label="Tinh bột (Carbs)"
-            current={totals.carbsG}
-            target={macroTargets.carbsG}
-            unit="g"
-            barClassName="bg-sky-500"
-          />
-          <MacroProgressBar
-            label="Chất béo (Fat)"
-            current={totals.fatG}
-            target={macroTargets.fatG}
-            unit="g"
-            barClassName="bg-violet-500"
-          />
+          <div className="grid flex-1 gap-3.5 sm:grid-cols-2">
+            <MacroProgressBar
+              label="Calo"
+              current={totals.calories}
+              target={macroTargets.calories}
+              unit="kcal"
+              dotClassName={
+                evaluation.status === 'on_target'
+                  ? 'bg-emerald-500'
+                  : 'bg-orange-500'
+              }
+              barClassName={
+                evaluation.status === 'on_target'
+                  ? 'bg-emerald-500'
+                  : evaluation.status === 'over'
+                    ? 'bg-amber-500'
+                    : 'bg-orange-500'
+              }
+              valueTestId="consumed-calories"
+            />
+            <MacroProgressBar
+              label="Đạm (Protein)"
+              current={totals.proteinG}
+              target={macroTargets.proteinG}
+              unit="g"
+              dotClassName={
+                evaluation.proteinRatio >= 0.9
+                  ? 'bg-emerald-500'
+                  : 'bg-amber-500'
+              }
+              barClassName={
+                evaluation.proteinRatio >= 0.9
+                  ? 'bg-emerald-500'
+                  : 'bg-amber-500'
+              }
+              valueTestId="consumed-protein"
+            />
+            <MacroProgressBar
+              label="Tinh bột (Carbs)"
+              current={totals.carbsG}
+              target={macroTargets.carbsG}
+              unit="g"
+              dotClassName="bg-sky-500"
+              barClassName="bg-sky-500"
+            />
+            <MacroProgressBar
+              label="Chất béo (Fat)"
+              current={totals.fatG}
+              target={macroTargets.fatG}
+              unit="g"
+              dotClassName="bg-violet-500"
+              barClassName="bg-violet-500"
+            />
+          </div>
         </div>
 
         {(evaluation.status === 'under' ||
           evaluation.status === 'low_protein_high_cal') && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-300">
             {evaluation.deficit.calories > 0
               ? `Còn thiếu khoảng ${evaluation.deficit.calories} kcal và ${evaluation.deficit.proteinG}g đạm so với mục tiêu hôm nay.`
               : `Còn thiếu khoảng ${evaluation.deficit.proteinG}g đạm so với mục tiêu hôm nay.`}
-          </p>
+          </div>
         )}
 
         {evaluation.status === 'over' && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-300">
             Đã vượt khoảng {evaluation.surplusCalories} kcal so với mục tiêu hôm
             nay.
-          </p>
+          </div>
         )}
 
         {catchUpFoods.length > 0 && (
-          <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <div className="space-y-2.5 border-t border-slate-200/80 dark:border-slate-800/80 pt-4">
+            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
               Bù nhanh ngoài nhà / tiện lợi (1 chạm):
             </p>
             <div
               data-testid="quick-catchup-section"
-              className="grid gap-2 sm:grid-cols-3"
+              className="grid gap-2.5 sm:grid-cols-3"
             >
               {catchUpFoods.map((food) => (
                 <button
@@ -474,14 +613,20 @@ export function TodayTab({
                   onClick={() =>
                     actions.addNutritionEntry(todayStr, buildCatchUpEntry(food))
                   }
-                  className="flex min-h-[44px] flex-col items-start justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/70 px-3 py-2 text-left hover:border-emerald-500/50 hover:bg-emerald-500/5 transition-colors"
+                  className="card-muted group flex min-h-[52px] cursor-pointer flex-col items-start justify-center px-3.5 py-2.5 text-left hover:border-orange-500/50 hover:bg-orange-500/5 transition-all duration-150"
                 >
-                  <span className="flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <Plus
+                      className="h-3.5 w-3.5 shrink-0 text-orange-500 transition-transform duration-150 group-hover:scale-110"
+                      aria-hidden={true}
+                    />
                     <span>{food.name}</span>
                   </span>
-                  <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    {food.calories} kcal • {food.proteinG}g đạm
+                  <span className="mt-1 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                    {food.calories} kcal •{' '}
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {food.proteinG}g đạm
+                    </span>
                   </span>
                 </button>
               ))}
@@ -493,40 +638,43 @@ export function TodayTab({
           <button
             type="button"
             onClick={() => onNavigateTab('nutrition')}
-            className="min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 transition-colors"
           >
-            Mở nhật ký ăn uống →
+            <span>Mở nhật ký ăn uống</span>
+            <ArrowRight className="h-4 w-4" aria-hidden={true} />
           </button>
         </div>
       </section>
 
-      {/* Water & Sleep Controls */}
+      {/* Water & Sleep Recovery Bento */}
       <section className="grid gap-4 md:grid-cols-2">
         {/* Water Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Droplets className="h-5 w-5 text-sky-500" />
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+        <div className="card-surface p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Droplets className="h-4.5 w-4.5" aria-hidden={true} />
+              </div>
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
                 Nước uống
               </h2>
             </div>
             <span
               data-testid="water-display"
-              className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-200"
+              className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100"
             >
               {habits.waterMl} / {waterTarget} ml
             </span>
           </div>
 
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
             <div
               role="progressbar"
               aria-label="Nước uống"
               aria-valuemin={0}
               aria-valuemax={waterTarget}
               aria-valuenow={habits.waterMl}
-              className={`h-full rounded-full transition-all ${
+              className={`h-full rounded-full transition-all duration-300 ${
                 habits.waterMl >= waterTarget
                   ? 'bg-emerald-500'
                   : 'bg-sky-500'
@@ -540,21 +688,21 @@ export function TodayTab({
               type="button"
               disabled={habits.waterMl <= 0}
               onClick={() => actions.adjustWater(todayStr, -250)}
-              className="min-h-[44px] rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors"
+              className="min-h-[44px] cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               -250 ml
             </button>
             <button
               type="button"
               onClick={() => actions.adjustWater(todayStr, 250)}
-              className="min-h-[44px] flex-1 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500 transition-colors"
+              className="min-h-[44px] flex-1 cursor-pointer rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400 transition-colors shadow-sm shadow-sky-500/25"
             >
               +250 ml
             </button>
             <button
               type="button"
               onClick={() => actions.adjustWater(todayStr, 500)}
-              className="min-h-[44px] flex-1 rounded-xl bg-sky-600/15 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-600/25 transition-colors"
+              className="min-h-[44px] flex-1 cursor-pointer rounded-xl border border-sky-500/35 bg-sky-500/15 px-3.5 py-2 text-xs font-bold text-sky-700 dark:text-sky-300 hover:bg-sky-500/25 transition-colors"
             >
               +500 ml
             </button>
@@ -562,18 +710,20 @@ export function TodayTab({
         </div>
 
         {/* Sleep Card */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Moon className="h-5 w-5 text-indigo-400" />
+        <div className="card-surface p-5 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+                <Moon className="h-4.5 w-4.5" aria-hidden={true} />
+              </div>
               <label
                 htmlFor="today-sleep-hours"
-                className="text-base font-bold text-slate-900 dark:text-white"
+                className="font-display text-xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white"
               >
                 Giờ ngủ đêm qua
               </label>
             </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Khuyến nghị 7–8 giờ
             </span>
           </div>
@@ -598,16 +748,16 @@ export function TodayTab({
                   actions.setSleepHours(todayStr, parsed);
                 }
               }}
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-orange-500 focus:outline-none"
             />
             {[6, 7, 8].map((hrs) => (
               <button
                 key={hrs}
                 type="button"
                 onClick={() => actions.setSleepHours(todayStr, hrs)}
-                className={`min-h-[44px] min-w-[44px] shrink-0 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[44px] min-w-[44px] shrink-0 cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                   habits.sleepHours === hrs
-                    ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    ? 'border-violet-500 bg-violet-500/20 text-violet-700 dark:text-violet-300'
                     : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -617,7 +767,7 @@ export function TodayTab({
           </div>
 
           {isLowSleep && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-300">
               Bạn ngủ dưới 6 giờ: Hôm nay hãy giảm nhẹ mức tạ hoặc bớt 1 hiệp ở
               bài nặng để tránh quá tải và hồi phục tốt hơn.
             </div>
