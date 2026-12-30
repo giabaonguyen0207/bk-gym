@@ -5,12 +5,14 @@ import {
   Download,
   History,
   Moon,
+  PauseCircle,
   RotateCcw,
   Save,
   Smartphone,
   Sun,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   useEffect,
@@ -26,8 +28,11 @@ import {
   GOOGLE_CALENDAR_IMPORT_URL,
   isValidTimeHhMm,
 } from '../lib/calendarExporter';
-import { getCurrentWeekNumber } from '../lib/dateUtils';
-import { shouldSuggestDeload } from '../lib/scheduleEngine';
+import {
+  getEffectiveTrainingWeekNumber,
+  isWeekPaused,
+  shouldSuggestDeload,
+} from '../lib/scheduleEngine';
 import { exportBackupJson, validateAndParseBackup } from '../lib/storage';
 import type {
   AppState,
@@ -171,8 +176,13 @@ export function ProgressTab() {
 
   const currentWeek = Math.min(
     52,
-    getCurrentWeekNumber(profile.startDate, todayStr),
+    getEffectiveTrainingWeekNumber(
+      profile.startDate,
+      todayStr,
+      schedule.pausedWeekMondays,
+    ),
   );
+  const isCurrentWeekPaused = isWeekPaused(schedule, todayStr);
   const activePhaseDef = PHASE_DEFINITIONS[schedule.currentPhase];
   const deloadSuggested = shouldSuggestDeload(schedule, todayStr);
 
@@ -225,6 +235,10 @@ export function ProgressTab() {
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [pendingBackup, setPendingBackup] = useState<AppState | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [confirmRestartWeekOneOpen, setConfirmRestartWeekOneOpen] =
+    useState(false);
+  const [clearHistoryOnRestart, setClearHistoryOnRestart] = useState(false);
+  const [roadmapNotice, setRoadmapNotice] = useState<NoticeState>(null);
   const backupCancelButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -571,6 +585,135 @@ export function ProgressTab() {
       <div className="animate-enter stagger-1">
         <WeeklyReviewCard />
       </div>
+
+      {/* Roadmap Controls: Pause Busy Week & Restart from Week 1 */}
+      <section
+        data-testid="roadmap-controls"
+        className="card-surface animate-enter stagger-1 p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
+              Quản lý nhịp lộ trình
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Tạm hoãn tuần bận / đi chơi hoặc bắt đầu lại từ Tuần 1 bất cứ lúc nào.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={isCurrentWeekPaused}
+              onClick={() => actions.togglePausedWeek(todayStr)}
+              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+                isCurrentWeekPaused
+                  ? 'border-[#1488DB] bg-[#1488DB]/20 text-[#030391] dark:text-[#38BDF8]'
+                  : 'border-[#1488DB]/40 bg-[#1488DB]/10 text-[#030391] dark:text-[#38BDF8] hover:bg-[#1488DB]/20'
+              }`}
+            >
+              <PauseCircle className="h-4 w-4 shrink-0" aria-hidden={true} />
+              <span>
+                {isCurrentWeekPaused
+                  ? 'Hủy tạm hoãn tuần này'
+                  : 'Tạm hoãn tuần hiện tại'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmRestartWeekOneOpen((prev) => !prev);
+                setRoadmapNotice(null);
+              }}
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
+            >
+              <RotateCcw className="h-4 w-4 shrink-0" aria-hidden={true} />
+              <span>Bắt đầu lại từ Tuần 1</span>
+            </button>
+          </div>
+        </div>
+
+        {(schedule.pausedWeekMondays ?? []).length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 dark:border-slate-800 pt-3">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Tuần đã tạm hoãn:
+            </span>
+            {(schedule.pausedWeekMondays ?? []).map((monday) => (
+              <span
+                key={monday}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#1488DB]/35 bg-[#1488DB]/12 pl-3 pr-1.5 py-1 text-xs font-bold tabular-nums text-[#030391] dark:text-[#38BDF8]"
+              >
+                <span>
+                  {monday.slice(8, 10)}/{monday.slice(5, 7)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Bỏ tạm hoãn tuần ${monday}`}
+                  onClick={() => actions.togglePausedWeek(monday)}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full hover:bg-[#1488DB]/25 transition-colors"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden={true} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {confirmRestartWeekOneOpen && (
+          <div className="animate-enter space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+              Đặt lại ngày hôm nay ({todayStr}) thành <strong>Tuần 1/52</strong>,
+              Giai đoạn 1 và xóa danh sách tuần tạm hoãn.
+            </p>
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={clearHistoryOnRestart}
+                onChange={(e) => setClearHistoryOnRestart(e.target.checked)}
+                className="h-4.5 w-4.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span>
+                Xóa luôn lịch sử tập, ăn uống &amp; cân nặng cũ (không chọn thì
+                giữ nguyên toàn bộ lịch sử)
+              </span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  actions.restartFromWeekOne({
+                    clearHistory: clearHistoryOnRestart,
+                  });
+                  setConfirmRestartWeekOneOpen(false);
+                  setClearHistoryOnRestart(false);
+                  setRoadmapNotice({
+                    tone: 'success',
+                    text: 'Đã đặt lại lộ trình về Tuần 1 (tính từ hôm nay).',
+                  });
+                }}
+                className="btn-energy min-h-[44px] rounded-xl px-4 py-2 text-xs"
+              >
+                Xác nhận về Tuần 1 hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmRestartWeekOneOpen(false);
+                  setClearHistoryOnRestart(false);
+                }}
+                className="min-h-[44px] cursor-pointer rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        )}
+
+        {roadmapNotice && (
+          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            {roadmapNotice.text}
+          </p>
+        )}
+      </section>
 
       {/* 4-Phase Roadmap & Goal Mode */}
       <section className="card-surface animate-enter stagger-2 p-5 sm:p-6 space-y-5">

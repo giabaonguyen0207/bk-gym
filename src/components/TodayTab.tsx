@@ -7,6 +7,7 @@ import {
   Dumbbell,
   Flame,
   Moon,
+  PauseCircle,
   Play,
   Plus,
   Sparkles,
@@ -26,7 +27,6 @@ import {
   recommendSleepSchedule,
   type EndOfDayPillarStatus,
 } from '../lib/dailyWellness';
-import { getCurrentWeekNumber } from '../lib/dateUtils';
 import {
   evaluateDailyNutrition,
   recommendSmartBoosters,
@@ -35,7 +35,9 @@ import {
 import { getFoodVisual } from '../lib/foodVisuals';
 import {
   computeStreaks,
+  getEffectiveTrainingWeekNumber,
   getPhaseAdvancePrompt,
+  isWeekPaused,
   resolveWorkoutForDate,
   shouldSuggestDeload,
 } from '../lib/scheduleEngine';
@@ -239,8 +241,13 @@ export function TodayTab({
     dailyHabitsByDate,
   } = state;
 
-  const currentWeek = getCurrentWeekNumber(profile.startDate, todayStr);
+  const currentWeek = getEffectiveTrainingWeekNumber(
+    profile.startDate,
+    todayStr,
+    schedule.pausedWeekMondays,
+  );
   const clampedWeek = Math.min(52, currentWeek);
+  const isCurrentWeekPaused = isWeekPaused(schedule, todayStr);
   const phaseDef = PHASE_DEFINITIONS[schedule.currentPhase];
   const streaks = computeStreaks(
     schedule,
@@ -346,6 +353,11 @@ export function TodayTab({
                   <BkCrestIcon className="h-3.5 w-3.5" />
                   BK TP.HCM
                 </span>
+                {isCurrentWeekPaused && (
+                  <span className="glass-pill border-[#38BDF8]/50 bg-[#1488DB]/30 text-sky-100">
+                    Tuần tạm hoãn
+                  </span>
+                )}
                 {schedule.examWeekMode && (
                   <span className="glass-pill border-amber-400/45 bg-amber-500/25 text-amber-100">
                     Tuần thi
@@ -760,14 +772,42 @@ export function TodayTab({
       {/* Today's Workout or Rest Day Card */}
       <section
         className={`card-surface animate-enter stagger-1 border-l-4 p-5 sm:p-6 ${
-          resolvedWorkout && workoutTemplate
-            ? completedToday
-              ? 'border-l-emerald-500'
-              : 'border-l-orange-500'
-            : 'border-l-emerald-500'
+          isCurrentWeekPaused
+            ? 'border-l-[#1488DB]'
+            : resolvedWorkout && workoutTemplate
+              ? completedToday
+                ? 'border-l-emerald-500'
+                : 'border-l-orange-500'
+              : 'border-l-emerald-500'
         }`}
       >
-        {resolvedWorkout && workoutTemplate ? (
+        {isCurrentWeekPaused ? (
+          <div
+            data-testid="paused-week-card"
+            className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1488DB]/15 text-[#030391] dark:text-[#38BDF8]">
+                <PauseCircle className="h-6 w-6" aria-hidden={true} />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Tuần đang tạm hoãn
+                </h2>
+                <p className="mt-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Không tính vào tiến độ 52 tuần • Giữ nguyên chuỗi tuần
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => actions.togglePausedWeek(todayStr)}
+              className="btn-energy min-h-[44px] shrink-0 rounded-xl px-4 py-2 text-xs"
+            >
+              Hủy tạm hoãn tuần này
+            </button>
+          </div>
+        ) : resolvedWorkout && workoutTemplate ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

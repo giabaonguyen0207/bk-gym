@@ -8,11 +8,14 @@ import {
   buildWeeklySlots,
   computeStreaks,
   getDefaultWeekdays,
+  getEffectiveTrainingWeekNumber,
   getPhaseAdvancePrompt,
   getSplitTemplateIds,
+  isWeekPaused,
   resolveWorkoutForDate,
   shouldSuggestDeload,
   toggleExamWeekMode,
+  togglePausedWeek,
   updateSessionsPerWeek,
 } from '../scheduleEngine';
 
@@ -583,5 +586,67 @@ describe('scheduleEngine', () => {
       '2026-12-28': 3,
     });
     expect(examOff.weeklyTargetsByWeek['2026-12-14']).toBeUndefined();
+  });
+
+  it('pauses busy weeks, excludes them from effective week counter, preserves streaks, and defers phase/deload', () => {
+    const startDate = '2026-12-21'; // Mon Week 1
+    let schedule = makeSchedule({
+      sessionsPerWeek: 3,
+      abAnchorWeekMonday: '2026-12-21',
+      weeklyTargetsByWeek: {
+        '2026-12-21': 3,
+        '2026-12-28': 3,
+        '2027-01-04': 3,
+      },
+    });
+
+    // Pause Week 2 (2026-12-28 .. 2027-01-03)
+    expect(isWeekPaused(schedule, '2026-12-30')).toBe(false);
+    schedule = togglePausedWeek(schedule, '2026-12-30');
+    expect(isWeekPaused(schedule, '2026-12-28')).toBe(true);
+    expect(schedule.pausedWeekMondays).toEqual(['2026-12-28']);
+
+    // Paused week returns null for scheduled workouts
+    expect(resolveWorkoutForDate(schedule, '2026-12-30')).toBeNull();
+
+    // Effective week number on Mon 2027-01-04 is 2 (not 3) because Week 2 was paused
+    expect(
+      getEffectiveTrainingWeekNumber(
+        startDate,
+        '2027-01-04',
+        schedule.pausedWeekMondays,
+      ),
+    ).toBe(2);
+
+    // Phase 2 prompt normally fires on Week 5 (2027-01-18), deferred to 2027-01-25 due to 1 paused week
+    expect(getPhaseAdvancePrompt(schedule, startDate, '2027-01-18')).toBeNull();
+    expect(
+      getPhaseAdvancePrompt(schedule, startDate, '2027-01-25')?.suggestedPhase,
+    ).toBe(2);
+
+    // Deload in Phase 3 (threshold 6) deferred by 1 paused week
+    const p3 = { ...schedule, currentPhase: 3 as const };
+    expect(shouldSuggestDeload(p3, '2027-02-01')).toBe(false); // 6 raw - 1 paused = 5
+    expect(shouldSuggestDeload(p3, '2027-02-08')).toBe(true); // 7 raw - 1 paused = 6
+
+    // Streak skips paused Week 2 seamlessly
+    const workouts = [
+      makeWorkout('2026-12-21'),
+      makeWorkout('2026-12-23'),
+      makeWorkout('2026-12-25'),
+      // Week 2 paused -> 0 workouts
+      makeWorkout('2027-01-04'),
+      makeWorkout('2027-01-06'),
+      makeWorkout('2027-01-08'),
+    ];
+    expect(
+      computeStreaks(schedule, workouts, {}, startDate, '2027-01-08')
+        .weeklyStreak,
+    ).toBe(2);
+
+    // Unpause Week 2 cleanly
+    schedule = togglePausedWeek(schedule, '2026-12-28');
+    expect(schedule.pausedWeekMondays).toEqual([]);
+    expect(resolveWorkoutForDate(schedule, '2026-12-30')).not.toBeNull();
   });
 });

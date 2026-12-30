@@ -313,6 +313,26 @@ describe('ScheduleTab', () => {
       screen.getByText('Squat tạ đòn (Barbell Back Squat)'),
     ).toBeInTheDocument();
   });
+
+  it('toggles "Tạm hoãn tuần này (Bận / Đi chơi)" switch and persists pausedWeekMondays', async () => {
+    const user = userEvent.setup();
+    renderScheduleTab();
+
+    const pauseSwitch = screen.getByRole('switch', {
+      name: /Tạm hoãn tuần này/i,
+    });
+    expect(pauseSwitch).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(pauseSwitch);
+    expect(pauseSwitch).toHaveAttribute('aria-checked', 'true');
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    expect(stored.schedule.pausedWeekMondays).toEqual(['2026-12-21']);
+
+    await user.click(pauseSwitch);
+    expect(pauseSwitch).toHaveAttribute('aria-checked', 'false');
+    const restored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    expect(restored.schedule.pausedWeekMondays).toEqual([]);
+  });
 });
 
 describe('WorkoutRunner', () => {

@@ -312,6 +312,28 @@ describe('TodayTab', () => {
     );
     expect(screen.getByText('Đủ chất / Đạt mục tiêu')).toBeInTheDocument();
   });
+
+  it('shows paused-week card when current week is paused and restores workout on unpause', async () => {
+    const user = userEvent.setup();
+    const state = createInitialState('2026-12-21');
+    state.schedule.pausedWeekMondays = ['2026-12-21'];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+    renderTodayTab();
+
+    expect(screen.getByTestId('paused-week-card')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Bắt đầu tập/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /Hủy tạm hoãn tuần này/i }),
+    );
+    expect(screen.queryByTestId('paused-week-card')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Bắt đầu tập/i }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('Layout', () => {

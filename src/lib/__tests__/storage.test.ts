@@ -336,6 +336,15 @@ describe('storage', () => {
       bedtimeLogged: '29:00',
     };
     expect(validateAndParseBackup(JSON.stringify(badBedtime)).ok).toBe(false);
+
+    // pausedWeekMondays optional & validated
+    const validPaused = structuredClone(base);
+    validPaused.schedule.pausedWeekMondays = ['2026-12-21'];
+    expect(validateAndParseBackup(JSON.stringify(validPaused)).ok).toBe(true);
+
+    const badPaused = structuredClone(base);
+    badPaused.schedule.pausedWeekMondays = ['2026-02-30'];
+    expect(validateAndParseBackup(JSON.stringify(badPaused)).ok).toBe(false);
   });
 
   it('syncs latest weight by date (not array tail) and falls back to startWeightKg when empty', () => {
@@ -599,6 +608,49 @@ describe('AppStateContext', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(screen.getByTestId('today-live').textContent).toBe('2026-12-28');
+
+    vi.useRealTimers();
+  });
+
+  it('supports togglePausedWeek and restartFromWeekOne keeping or clearing history', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 28, 9, 0, 0));
+    const seeded = createInitialState('2026-11-30');
+    seeded.schedule.currentPhase = 2;
+    seeded.workoutHistory = [makeWorkout('w_keep', '2026-12-21')];
+    seeded.weightLogs = [{ date: '2026-12-21', weightKg: 57 }];
+    seeded.profile.currentWeightKg = 57;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+
+    let latestCtx!: ReturnType<typeof useAppState>;
+    function Probe() {
+      latestCtx = useAppState();
+      return null;
+    }
+    render(createElement(AppStateProvider, null, createElement(Probe)));
+
+    act(() => {
+      latestCtx.actions.togglePausedWeek('2026-12-28');
+    });
+    expect(latestCtx.state.schedule.pausedWeekMondays).toEqual(['2026-12-28']);
+
+    // Restart to Week 1 keeping history
+    act(() => {
+      latestCtx.actions.restartFromWeekOne({ clearHistory: false });
+    });
+    expect(latestCtx.state.profile.startDate).toBe('2026-12-28');
+    expect(latestCtx.state.schedule.currentPhase).toBe(1);
+    expect(latestCtx.state.schedule.pausedWeekMondays).toEqual([]);
+    expect(latestCtx.state.workoutHistory).toHaveLength(1);
+    expect(latestCtx.state.profile.currentWeightKg).toBe(57);
+
+    // Restart to Week 1 clearing history
+    act(() => {
+      latestCtx.actions.restartFromWeekOne({ clearHistory: true });
+    });
+    expect(latestCtx.state.workoutHistory).toEqual([]);
+    expect(latestCtx.state.weightLogs).toEqual([]);
+    expect(latestCtx.state.profile.currentWeightKg).toBe(55);
 
     vi.useRealTimers();
   });

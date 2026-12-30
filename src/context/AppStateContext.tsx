@@ -15,7 +15,9 @@ import {
   type MacroTargets,
 } from '../lib/nutritionCalculator';
 import {
+  buildWeeklySlots,
   toggleExamWeekMode,
+  togglePausedWeek as togglePausedWeekEngine,
   updateSessionsPerWeek,
 } from '../lib/scheduleEngine';
 import {
@@ -64,6 +66,8 @@ export type AppStateActions = {
   ) => void;
   dismissPhasePrompt: (phase: PhaseNumber) => void;
   markDeloadCompleted: () => void;
+  togglePausedWeek: (dateOrMondayStr: string) => void;
+  restartFromWeekOne: (options?: { clearHistory?: boolean }) => void;
   addWeightLog: (dateStr: string, weightKg: number) => void;
   deleteWeightLog: (dateStr: string) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
@@ -460,6 +464,65 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }));
   }, [todayStr]);
 
+  const togglePausedWeek = useCallback((dateOrMondayStr: string) => {
+    setState((prev) => ({
+      ...prev,
+      schedule: togglePausedWeekEngine(prev.schedule, dateOrMondayStr),
+    }));
+  }, []);
+
+  const restartFromWeekOne = useCallback(
+    (options?: { clearHistory?: boolean }) => {
+      const clearHistory = Boolean(options?.clearHistory);
+      const currentMonday = getIsoWeekMonday(todayStr);
+
+      setState((prev) => {
+        const nextWeeklySlots = prev.schedule.examWeekMode
+          ? (prev.schedule.savedSlotsBeforeExam?.map((slot) => ({ ...slot })) ??
+            buildWeeklySlots(
+              prev.schedule.sessionsPerWeek,
+              prev.schedule.defaultStartTime,
+              prev.schedule.defaultEndTime,
+            ))
+          : prev.schedule.weeklySlots.map((slot) => ({ ...slot }));
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            startDate: todayStr,
+            currentWeightKg: clearHistory
+              ? prev.profile.startWeightKg
+              : prev.profile.currentWeightKg,
+          },
+          schedule: {
+            ...prev.schedule,
+            currentPhase: 1,
+            dismissedPhasePromptForPhase: null,
+            examWeekMode: false,
+            savedSlotsBeforeExam: null,
+            weeklySlots: nextWeeklySlots,
+            abAnchorWeekMonday: currentMonday,
+            lastDeloadWeekMonday: null,
+            pausedWeekMondays: [],
+            weeklyTargetsByWeek: {
+              [currentMonday]: prev.schedule.sessionsPerWeek,
+            },
+          },
+          ...(clearHistory
+            ? {
+                workoutHistory: [],
+                nutritionLogsByDate: {},
+                dailyHabitsByDate: {},
+                weightLogs: [],
+              }
+            : {}),
+        };
+      });
+    },
+    [todayStr],
+  );
+
   const addWeightLog = useCallback((dateStr: string, weightKg: number) => {
     if (!Number.isFinite(weightKg) || weightKg <= 0) return;
     setState((prev) => {
@@ -547,6 +610,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPhase,
       dismissPhasePrompt,
       markDeloadCompleted,
+      togglePausedWeek,
+      restartFromWeekOne,
       addWeightLog,
       deleteWeightLog,
       updateProfile,
@@ -573,6 +638,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setPhase,
       dismissPhasePrompt,
       markDeloadCompleted,
+      togglePausedWeek,
+      restartFromWeekOne,
       addWeightLog,
       deleteWeightLog,
       updateProfile,

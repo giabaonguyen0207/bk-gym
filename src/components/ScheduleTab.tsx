@@ -22,7 +22,7 @@ import {
   isValidTimeHhMm,
 } from '../lib/calendarExporter';
 import { addDays, diffWeeks, getIsoWeekMonday } from '../lib/dateUtils';
-import { resolveWorkoutForDate } from '../lib/scheduleEngine';
+import { resolveWorkoutForDate, isWeekPaused } from '../lib/scheduleEngine';
 import type { SessionsPerWeek, Weekday } from '../types/domain';
 import { BkCrestIcon } from './BkCrestIcon';
 import { WorkoutRunner } from './WorkoutRunner';
@@ -98,6 +98,7 @@ export function ScheduleTab({
   }
 
   const phaseDef = PHASE_DEFINITIONS[schedule.currentPhase];
+  const isCurrentWeekPaused = isWeekPaused(schedule, todayStr);
   const todayMonday = getIsoWeekMonday(todayStr);
   const anchorMonday = getIsoWeekMonday(schedule.abAnchorWeekMonday);
   const isTodayOddWeek =
@@ -302,6 +303,35 @@ export function ScheduleTab({
             className={`relative inline-flex min-h-[44px] w-16 shrink-0 cursor-pointer items-center rounded-full px-1 transition-colors ${
               schedule.examWeekMode
                 ? 'bg-orange-500 justify-end'
+                : 'bg-slate-300 dark:bg-slate-700 justify-start'
+            }`}
+          >
+            <span className="h-7 w-7 rounded-full bg-white shadow-sm" />
+          </button>
+        </div>
+
+        {/* Pause Busy / Vacation Week Switch */}
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-[#1488DB]/30 bg-[#1488DB]/8 px-4 py-3.5">
+          <div>
+            <span
+              id="pause-week-label"
+              className="block text-sm font-bold text-slate-900 dark:text-slate-100"
+            >
+              Tạm hoãn tuần này (Bận / Đi chơi)
+            </span>
+            <span className="text-xs text-slate-600 dark:text-slate-400">
+              Không tính vào tiến độ 52 tuần và giữ nguyên chuỗi tuần.
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isCurrentWeekPaused}
+            aria-labelledby="pause-week-label"
+            onClick={() => actions.togglePausedWeek(todayStr)}
+            className={`relative inline-flex min-h-[44px] w-16 shrink-0 cursor-pointer items-center rounded-full px-1 transition-colors ${
+              isCurrentWeekPaused
+                ? 'bg-[#1488DB] justify-end'
                 : 'bg-slate-300 dark:bg-slate-700 justify-start'
             }`}
           >

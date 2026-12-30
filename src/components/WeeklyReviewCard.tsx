@@ -7,6 +7,7 @@ import {
   Droplets,
   Dumbbell,
   Moon,
+  PauseCircle,
   Sparkles,
   Utensils,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ const GRADE_STROKE_CLASS: Record<WeeklyReviewGrade, string> = {
   good: 'stroke-[#1488DB]',
   fair: 'stroke-amber-500',
   needs_attention: 'stroke-rose-500',
+  paused: 'stroke-[#1488DB]',
   no_data: 'stroke-slate-300 dark:stroke-slate-700',
 };
 
@@ -31,6 +33,7 @@ const GRADE_TEXT_CLASS: Record<WeeklyReviewGrade, string> = {
   good: 'text-[#030391] dark:text-[#38BDF8]',
   fair: 'text-amber-600 dark:text-amber-400',
   needs_attention: 'text-rose-600 dark:text-rose-400',
+  paused: 'text-[#030391] dark:text-[#38BDF8]',
   no_data: 'text-slate-500 dark:text-slate-400',
 };
 
@@ -73,14 +76,24 @@ function WeeklyScoreRing({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span
-          className={`font-display text-2xl font-extrabold leading-none tabular-nums ${GRADE_TEXT_CLASS[grade]}`}
-        >
-          {score}
-        </span>
-        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          /100
-        </span>
+        {grade === 'paused' ? (
+          <span className="text-[10px] font-extrabold uppercase leading-tight text-[#030391] dark:text-[#38BDF8]">
+            Tạm
+            <br />
+            hoãn
+          </span>
+        ) : (
+          <>
+            <span
+              className={`font-display text-2xl font-extrabold leading-none tabular-nums ${GRADE_TEXT_CLASS[grade]}`}
+            >
+              {score}
+            </span>
+            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              /100
+            </span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -88,7 +101,7 @@ function WeeklyScoreRing({
 
 /** Evidence-backed weekly review dashboard analyzing workouts, nutrition, sleep, hydration, and weight trend. */
 export function WeeklyReviewCard() {
-  const { state, todayStr, macroTargets } = useAppState();
+  const { state, todayStr, macroTargets, actions } = useAppState();
   const currentMonday = getIsoWeekMonday(todayStr);
   const [selectedWeekMonday, setSelectedWeekMonday] =
     useState<string>(currentMonday);
@@ -130,7 +143,7 @@ export function WeeklyReviewCard() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             aria-label="Tuần trước"
@@ -167,11 +180,38 @@ export function WeeklyReviewCard() {
               Tuần này
             </button>
           )}
+          <button
+            type="button"
+            aria-pressed={report.isPaused}
+            onClick={() => actions.togglePausedWeek(effectiveMonday)}
+            className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+              report.isPaused
+                ? 'border-[#1488DB] bg-[#1488DB]/20 text-[#030391] dark:text-[#38BDF8]'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#1488DB]/50'
+            }`}
+          >
+            <PauseCircle className="h-4 w-4 shrink-0" aria-hidden={true} />
+            <span>
+              {report.isPaused ? 'Bỏ tạm hoãn tuần này' : 'Tạm hoãn tuần này'}
+            </span>
+          </button>
         </div>
       </div>
 
       {/* Score Ring & 4 Metric Tiles */}
       <div key={effectiveMonday} className="animate-enter space-y-5">
+      {report.isPaused && (
+        <div
+          data-testid="weekly-paused-banner"
+          className="flex items-start gap-2.5 rounded-xl border border-[#1488DB]/40 bg-[#1488DB]/12 px-4 py-3 text-xs font-medium text-[#030391] dark:text-sky-200"
+        >
+          <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden={true} />
+          <p>
+            Tuần này đang được <strong>tạm hoãn</strong> — không tính vào lộ trình
+            52 tuần, không nhắc lịch tập và không làm đứt chuỗi tuần của bạn.
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="card-muted flex items-center gap-4 p-4 sm:w-[270px] shrink-0">
           <WeeklyScoreRing score={report.score} grade={report.grade} />

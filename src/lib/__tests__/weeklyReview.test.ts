@@ -176,4 +176,22 @@ describe('weeklyReview', () => {
       pastReport.strengths.some((s) => s.evidence.includes('2/2 buổi')),
     ).toBe(true);
   });
+
+  it('marks paused weeks cleanly without weaknesses or score penalty', () => {
+    const state = createInitialState('2026-12-21');
+    state.schedule.pausedWeekMondays = ['2026-12-21'];
+
+    const report = evaluateWeeklyReview({
+      state,
+      macroTargets: TARGETS,
+      weekMondayStr: '2026-12-21',
+      todayStr: '2026-12-27',
+    });
+
+    expect(report.isPaused).toBe(true);
+    expect(report.grade).toBe('paused');
+    expect(report.score).toBe(0);
+    expect(report.weaknesses).toHaveLength(0);
+    expect(report.headline).toMatch(/Tuần tạm hoãn/i);
+  });
 });

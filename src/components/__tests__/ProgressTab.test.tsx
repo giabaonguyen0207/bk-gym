@@ -564,6 +564,71 @@ describe('ProgressTab', () => {
       '21/12 – 27/12',
     );
   });
+
+  it('pauses current week from WeeklyReviewCard and restarts roadmap to Week 1 with optional history clear', async () => {
+    const user = userEvent.setup();
+    const seeded = createInitialState('2026-11-23');
+    seeded.schedule.currentPhase = 2;
+    seeded.workoutHistory = [
+      {
+        id: 'old-w',
+        date: '2026-12-14',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 50,
+        totalVolumeKg: 2400,
+        exercises: [],
+        completedAt: '2026-12-14T18:00:00.000Z',
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+
+    renderProgressTab();
+
+    // Pause current week from WeeklyReviewCard
+    const weeklySection = screen.getByTestId('weekly-review-section');
+    await user.click(
+      within(weeklySection).getByRole('button', { name: 'Tạm hoãn tuần này' }),
+    );
+    expect(
+      within(weeklySection).getByTestId('weekly-paused-banner'),
+    ).toBeInTheDocument();
+    expect(readStoredState().schedule.pausedWeekMondays).toEqual(['2026-12-21']);
+
+    // Restart from Week 1 keeping history
+    const controls = screen.getByTestId('roadmap-controls');
+    await user.click(
+      within(controls).getByRole('button', { name: /Bắt đầu lại từ Tuần 1/i }),
+    );
+    await user.click(
+      within(controls).getByRole('button', {
+        name: /Xác nhận về Tuần 1 hôm nay/i,
+      }),
+    );
+
+    let stored = readStoredState();
+    expect(stored.profile.startDate).toBe('2026-12-21');
+    expect(stored.schedule.currentPhase).toBe(1);
+    expect(stored.schedule.pausedWeekMondays).toEqual([]);
+    expect(stored.workoutHistory).toHaveLength(1);
+    expect(screen.getByText(/Tuần 1\/52/i)).toBeInTheDocument();
+
+    // Restart again clearing history
+    await user.click(
+      within(controls).getByRole('button', { name: /Bắt đầu lại từ Tuần 1/i }),
+    );
+    await user.click(
+      within(controls).getByLabelText(/Xóa luôn lịch sử tập/i),
+    );
+    await user.click(
+      within(controls).getByRole('button', {
+        name: /Xác nhận về Tuần 1 hôm nay/i,
+      }),
+    );
+
+    stored = readStoredState();
+    expect(stored.workoutHistory).toEqual([]);
+  });
 });
 
 describe('App full integration', () => {

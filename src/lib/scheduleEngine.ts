@@ -11,10 +11,69 @@ import type {
 import {
   addDays,
   diffWeeks,
-  getCurrentWeekNumber,
   getIsoWeekMonday,
   getWeekday,
 } from './dateUtils';
+
+/** Returns true when the ISO week containing dateStr is marked paused. */
+export function isWeekPaused(
+  schedule: ScheduleState,
+  dateStr: string,
+): boolean {
+  const monday = getIsoWeekMonday(dateStr);
+  const paused = schedule.pausedWeekMondays;
+  if (!paused || paused.length === 0) return false;
+  return paused.some((entry) => getIsoWeekMonday(entry) === monday);
+}
+
+/** Toggles pause state for the ISO week containing dateStr, returning a sorted deduplicated list. */
+export function togglePausedWeek(
+  schedule: ScheduleState,
+  dateStr: string,
+): ScheduleState {
+  const targetMonday = getIsoWeekMonday(dateStr);
+  const normalizedSet = new Set(
+    (schedule.pausedWeekMondays ?? []).map((entry) => getIsoWeekMonday(entry)),
+  );
+  if (normalizedSet.has(targetMonday)) {
+    normalizedSet.delete(targetMonday);
+  } else {
+    normalizedSet.add(targetMonday);
+  }
+  return {
+    ...schedule,
+    pausedWeekMondays: Array.from(normalizedSet).sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  };
+}
+
+/** Computes the 1-based active training week number excluding any paused weeks up to todayStr. */
+export function getEffectiveTrainingWeekNumber(
+  startDateStr: string,
+  todayStr: string,
+  pausedWeekMondays?: string[],
+): number {
+  const startMonday = getIsoWeekMonday(startDateStr);
+  const todayMonday = getIsoWeekMonday(todayStr);
+  const rawDiff = diffWeeks(startMonday, todayMonday);
+  if (rawDiff < 0) return 1;
+
+  if (!pausedWeekMondays || pausedWeekMondays.length === 0) {
+    return rawDiff + 1;
+  }
+
+  const pausedSet = new Set(
+    pausedWeekMondays.map((entry) => getIsoWeekMonday(entry)),
+  );
+  let pausedCount = 0;
+  for (const monday of pausedSet) {
+    if (monday >= startMonday && monday <= todayMonday) {
+      pausedCount += 1;
+    }
+  }
+  return Math.max(1, rawDiff + 1 - pausedCount);
+}
 
 const DEFAULT_WEEKDAYS_BY_SESSIONS: Record<SessionsPerWeek, readonly Weekday[]> = {
   2: [1, 4],
@@ -77,6 +136,10 @@ export function resolveWorkoutForDate(
   isExamMode: boolean;
   isDeloadSuggested: boolean;
 } | null {
+  if (isWeekPaused(schedule, dateStr)) {
+    return null;
+  }
+
   const weekday = getWeekday(dateStr);
   const slot = schedule.weeklySlots.find((item) => item.weekday === weekday);
   if (!slot) {
@@ -86,8 +149,24 @@ export function resolveWorkoutForDate(
   let templateId = slot.templateId;
   if (!schedule.examWeekMode && schedule.sessionsPerWeek === 3) {
     const monday = getIsoWeekMonday(dateStr);
-    const isOddWeek =
-      Math.abs(diffWeeks(schedule.abAnchorWeekMonday, monday)) % 2 === 1;
+    const anchorMonday = getIsoWeekMonday(schedule.abAnchorWeekMonday);
+    const rawDiff = diffWeeks(anchorMonday, monday);
+    let activeDiff = Math.abs(rawDiff);
+    if (schedule.pausedWeekMondays && schedule.pausedWeekMondays.length > 0) {
+      const pausedSet = new Set(
+        schedule.pausedWeekMondays.map((entry) => getIsoWeekMonday(entry)),
+      );
+      let pausedBetween = 0;
+      const low = rawDiff >= 0 ? anchorMonday : monday;
+      const high = rawDiff >= 0 ? monday : anchorMonday;
+      for (const pMonday of pausedSet) {
+        if (pMonday >= low && pMonday < high) {
+          pausedBetween += 1;
+        }
+      }
+      activeDiff = Math.max(0, activeDiff - pausedBetween);
+    }
+    const isOddWeek = activeDiff % 2 === 1;
     if (isOddWeek) {
       if (templateId === 'fb_a') {
         templateId = 'fb_b';
@@ -226,7 +305,11 @@ export function getPhaseAdvancePrompt(
   startDateStr: string,
   todayStr: string,
 ): { suggestedPhase: PhaseNumber; currentWeek: number; label: string } | null {
-  const currentWeek = getCurrentWeekNumber(startDateStr, todayStr);
+  const currentWeek = getEffectiveTrainingWeekNumber(
+    startDateStr,
+    todayStr,
+    schedule.pausedWeekMondays,
+  );
   const suggestedPhase =
     PHASE_ORDER_DESC.find(
       (phase) => currentWeek >= PHASE_DEFINITIONS[phase].weekRange[0],
@@ -256,10 +339,23 @@ export function shouldSuggestDeload(
     return false;
   }
 
-  const baselineMonday =
-    schedule.lastDeloadWeekMonday ?? schedule.abAnchorWeekMonday;
+  const baselineMonday = getIsoWeekMonday(
+    schedule.lastDeloadWeekMonday ?? schedule.abAnchorWeekMonday,
+  );
   const todayMonday = getIsoWeekMonday(todayStr);
-  return diffWeeks(baselineMonday, todayMonday) >= thresholdWeeks;
+  const rawDiff = diffWeeks(baselineMonday, todayMonday);
+  if (rawDiff <= 0) return false;
+
+  const pausedSet = new Set(
+    (schedule.pausedWeekMondays ?? []).map((entry) => getIsoWeekMonday(entry)),
+  );
+  let pausedCount = 0;
+  for (const monday of pausedSet) {
+    if (monday >= baselineMonday && monday < todayMonday) {
+      pausedCount += 1;
+    }
+  }
+  return rawDiff - pausedCount >= thresholdWeeks;
 }
 
 function isPartialFirstWeek(startDateStr: string): boolean {
@@ -300,15 +396,23 @@ export function computeStreaks(
 
   const completedThisWeek = workoutsByMonday.get(currentMonday) ?? 0;
   const targetThisWeek = schedule.examWeekMode ? 2 : schedule.sessionsPerWeek;
+  const pausedSet = new Set(
+    (schedule.pausedWeekMondays ?? []).map((entry) => getIsoWeekMonday(entry)),
+  );
 
   let weeklyStreak = 0;
   if (diffWeeks(startMonday, currentMonday) >= 0) {
-    if (completedThisWeek >= targetThisWeek) {
+    if (!pausedSet.has(currentMonday) && completedThisWeek >= targetThisWeek) {
       weeklyStreak += 1;
     }
 
     let cursorMonday = addDays(currentMonday, -7);
     while (diffWeeks(startMonday, cursorMonday) >= 0) {
+      if (pausedSet.has(cursorMonday)) {
+        cursorMonday = addDays(cursorMonday, -7);
+        continue;
+      }
+
       const completed = workoutsByMonday.get(cursorMonday) ?? 0;
       const target =
         schedule.weeklyTargetsByWeek[cursorMonday] ?? schedule.sessionsPerWeek;

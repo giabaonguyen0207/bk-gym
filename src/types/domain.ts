@@ -155,6 +155,7 @@ export type ScheduleState = {
   savedSlotsBeforeExam: WeeklySlot[] | null;
   abAnchorWeekMonday: string;
   lastDeloadWeekMonday: string | null;
+  pausedWeekMondays?: string[];
   weeklyTargetsByWeek: Record<string, number>;
 };
 

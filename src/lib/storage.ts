@@ -192,6 +192,13 @@ function isValidSchedule(value: unknown): boolean {
     return false;
   }
   if (
+    value.pausedWeekMondays !== undefined &&
+    (!Array.isArray(value.pausedWeekMondays) ||
+      !value.pausedWeekMondays.every(isValidLocalDateString))
+  ) {
+    return false;
+  }
+  if (
     !Array.isArray(value.weeklySlots) ||
     !value.weeklySlots.every(isValidWeeklySlot)
   ) {

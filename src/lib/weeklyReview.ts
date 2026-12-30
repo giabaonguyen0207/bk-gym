@@ -6,6 +6,7 @@ import {
   summarizeDailyNutrition,
   type MacroTargets,
 } from './nutritionCalculator';
+import { isWeekPaused } from './scheduleEngine';
 
 export type WeeklyPillarKey =
   | 'workout'
@@ -46,6 +47,7 @@ export type WeeklyReviewGrade =
   | 'good'
   | 'fair'
   | 'needs_attention'
+  | 'paused'
   | 'no_data';
 
 export type WeeklyReviewReport = {
@@ -53,6 +55,7 @@ export type WeeklyReviewReport = {
   weekSundayStr: string;
   dateRangeLabel: string;
   isCurrentWeek: boolean;
+  isPaused: boolean;
   elapsedDays: number;
   hasData: boolean;
   score: number;
@@ -119,6 +122,7 @@ export function evaluateWeeklyReview({
   const sunday = addDays(monday, 6);
   const currentMonday = getIsoWeekMonday(todayStr);
   const isCurrentWeek = monday === currentMonday;
+  const isPaused = isWeekPaused(state.schedule, monday);
   const dateRangeLabel = `${formatDdMm(monday)} – ${formatDdMm(sunday)}`;
 
   const workoutsByDate = new Map<
@@ -311,13 +315,17 @@ export function evaluateWeeklyReview({
             Math.min(1, waterDaysLogged / coverageBase),
         );
 
-  const score = hasData
-    ? Math.min(100, workoutScore + nutritionScore + sleepScore + waterScore)
-    : 0;
+  const score =
+    isPaused || !hasData
+      ? 0
+      : Math.min(100, workoutScore + nutritionScore + sleepScore + waterScore);
 
   let grade: WeeklyReviewGrade;
   let headline: string;
-  if (!hasData) {
+  if (isPaused) {
+    grade = 'paused';
+    headline = 'Tuần tạm hoãn — Không tính vào tiến độ';
+  } else if (!hasData) {
     grade = 'no_data';
     headline = 'Chưa có dữ liệu tuần này';
   } else if (score >= 85) {
@@ -344,7 +352,15 @@ export function evaluateWeeklyReview({
   const weaknesses: WeeklyFinding[] = [];
   const nextWeekAdvice: WeeklyAdvice[] = [];
 
-  if (hasData) {
+  if (isPaused) {
+    nextWeekAdvice.push({
+      pillar: 'workout',
+      title: 'Nghỉ ngơi thoải mái, sẵn sàng quay lại tuần sau',
+      action:
+        'Tuần tạm hoãn không làm đứt chuỗi tuần và không trừ vào lộ trình 52 tuần. Khi rảnh lại bạn chỉ cần bấm bỏ tạm hoãn.',
+      evidence: 'Tuần tạm hoãn',
+    });
+  } else if (hasData) {
     // 1. Workout analysis
     if (workoutsCompleted >= workoutTarget) {
       strengths.push({
@@ -558,6 +574,7 @@ export function evaluateWeeklyReview({
     weekSundayStr: sunday,
     dateRangeLabel,
     isCurrentWeek,
+    isPaused,
     elapsedDays,
     hasData,
     score,
