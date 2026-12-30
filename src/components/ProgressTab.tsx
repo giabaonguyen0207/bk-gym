@@ -36,6 +36,7 @@ import type {
   WorkoutRecord,
 } from '../types/domain';
 import { BkCrestIcon } from './BkCrestIcon';
+import { WeeklyReviewCard } from './WeeklyReviewCard';
 import { WeightChart } from './WeightChart';
 
 const PHASE_NUMBERS: readonly PhaseNumber[] = [1, 2, 3, 4];
@@ -481,11 +482,11 @@ export function ProgressTab() {
   return (
     <div className="space-y-6">
       {/* Photographic Transformation Hero */}
-      <header className="card-hero">
+      <header className="card-hero animate-enter">
         <img
           src="./images/progress-banner.jpg"
           alt="Khung squat và phấn tạ truyền động lực"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
+          className="hero-kenburns absolute inset-0 h-full w-full object-cover object-center opacity-80"
         />
         <div className="hero-scrim absolute inset-0" aria-hidden={true} />
         <div className="relative space-y-4 p-5 sm:p-6">
@@ -523,7 +524,7 @@ export function ProgressTab() {
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#1488DB] via-orange-400 to-emerald-400 transition-all duration-300"
+                className="progress-shimmer h-full rounded-full bg-gradient-to-r from-[#1488DB] via-orange-400 to-emerald-400 transition-all duration-700 ease-out"
                 style={{ width: `${Math.max(4, weightProgressPct)}%` }}
               />
             </div>
@@ -566,8 +567,13 @@ export function ProgressTab() {
         </section>
       )}
 
+      {/* Evidence-backed Weekly Review */}
+      <div className="animate-enter stagger-1">
+        <WeeklyReviewCard />
+      </div>
+
       {/* 4-Phase Roadmap & Goal Mode */}
-      <section className="card-surface p-5 sm:p-6 space-y-5">
+      <section className="card-surface animate-enter stagger-2 p-5 sm:p-6 space-y-5">
         <div className="space-y-1">
           <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
             Lộ trình 4 giai đoạn (52 tuần)

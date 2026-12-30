@@ -216,11 +216,11 @@ export function ScheduleTab({
   return (
     <div className="space-y-6">
       {/* Photographic Header */}
-      <header className="card-hero">
+      <header className="card-hero animate-enter">
         <img
           src="./images/hero-workout.jpg"
           alt="Tạ đòn tại phòng gym"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
+          className="hero-kenburns absolute inset-0 h-full w-full object-cover object-center opacity-80"
         />
         <div className="hero-scrim absolute inset-0" aria-hidden={true} />
         <div className="relative flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
@@ -248,7 +248,7 @@ export function ScheduleTab({
       </header>
 
       {/* Schedule Config Card */}
-      <section className="card-surface p-5 sm:p-6 space-y-5">
+      <section className="card-surface animate-enter stagger-1 p-5 sm:p-6 space-y-5">
         <div className="space-y-2.5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Số buổi tập mỗi tuần

@@ -50,7 +50,7 @@ export function Layout({
       {/* Desktop Left Sidebar */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col border-r border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B1222]/95 backdrop-blur-xl">
         <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-200/80 dark:border-slate-800/80">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#030391]/10 dark:bg-[#1488DB]/15 ring-1 ring-[#1488DB]/35">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#030391]/10 dark:bg-[#1488DB]/15 ring-1 ring-[#1488DB]/35 transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105">
             <BkCrestIcon className="h-10 w-10" />
           </div>
           <div className="min-w-0">
@@ -103,17 +103,17 @@ export function Layout({
               type="button"
               onClick={onToggleTheme}
               aria-label={themeToggleLabel}
-              className="flex w-full min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/80 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#1488DB]/50 transition-colors"
+              className="group flex w-full min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/80 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#1488DB]/50 active:scale-[0.98] transition-all duration-150"
             >
               <span className="inline-flex items-center gap-2">
                 {isDark ? (
                   <Sun
-                    className="h-4 w-4 text-amber-400"
+                    className="h-4 w-4 text-amber-400 transition-transform duration-300 group-hover:rotate-12 group-active:scale-90"
                     aria-hidden={true}
                   />
                 ) : (
                   <Moon
-                    className="h-4 w-4 text-[#030391]"
+                    className="h-4 w-4 text-[#030391] transition-transform duration-300 group-hover:-rotate-12 group-active:scale-90"
                     aria-hidden={true}
                   />
                 )}
@@ -150,16 +150,16 @@ export function Layout({
                 type="button"
                 onClick={onToggleTheme}
                 aria-label={themeToggleLabel}
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#1488DB]/50 transition-colors"
+                className="group flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#1488DB]/50 active:scale-90 transition-all duration-150"
               >
                 {isDark ? (
                   <Sun
-                    className="h-4.5 w-4.5 text-amber-400"
+                    className="h-4.5 w-4.5 text-amber-400 transition-transform duration-300 group-hover:rotate-12"
                     aria-hidden={true}
                   />
                 ) : (
                   <Moon
-                    className="h-4.5 w-4.5 text-[#030391]"
+                    className="h-4.5 w-4.5 text-[#030391] transition-transform duration-300 group-hover:-rotate-12"
                     aria-hidden={true}
                   />
                 )}
@@ -206,11 +206,16 @@ export function Layout({
                 >
                   {isActive && (
                     <span
-                      className="absolute top-0.5 h-0.5 w-6 rounded-full bg-orange-500"
+                      className="animate-pop absolute top-0.5 h-0.5 w-6 rounded-full bg-orange-500"
                       aria-hidden={true}
                     />
                   )}
-                  <Icon className="h-5 w-5" aria-hidden={true} />
+                  <Icon
+                    className={`h-5 w-5 transition-transform duration-200 ${
+                      isActive ? 'scale-110 -translate-y-0.5' : ''
+                    }`}
+                    aria-hidden={true}
+                  />
                   <span>{item.label}</span>
                 </button>
               );

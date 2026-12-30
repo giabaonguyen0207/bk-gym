@@ -245,7 +245,7 @@ function StickyMacroMetric({
           aria-valuemin={0}
           aria-valuemax={target}
           aria-valuenow={current}
-          className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+          className={`progress-shimmer h-full rounded-full transition-all duration-500 ease-out ${barColor}`}
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -522,11 +522,11 @@ export function NutritionTab() {
   return (
     <div className="space-y-5">
       {/* Compact Photographic Nutrition Banner */}
-      <header className="card-hero">
+      <header className="card-hero animate-enter">
         <img
           src="./images/nutrition-banner.jpg"
           alt="Ức gà, trứng luộc, sinh tố chuối và sữa chua yến mạch"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+          className="hero-kenburns absolute inset-0 h-full w-full object-cover object-center opacity-85"
         />
         <div className="hero-scrim absolute inset-0" aria-hidden={true} />
         <div className="relative flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
@@ -671,7 +671,7 @@ export function NutritionTab() {
                   {dayEntries.map((entry) => (
                     <span
                       key={entry.id}
-                      className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 tabular-nums"
+                      className="animate-pop shrink-0 whitespace-nowrap rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 tabular-nums"
                     >
                       {entry.name} • {entry.multiplier}x
                     </span>
@@ -817,7 +817,7 @@ export function NutritionTab() {
                         return (
                           <li
                             key={entry.id}
-                            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3"
+                            className="animate-pop flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3"
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -910,7 +910,7 @@ export function NutritionTab() {
       {smartBoosters.length > 0 && (
         <section
           data-testid="nutrition-smart-boosters"
-          className="card-surface border-orange-500/30 p-4 sm:p-5 space-y-3"
+          className="card-surface animate-enter stagger-1 border-orange-500/30 p-4 sm:p-5 space-y-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -964,7 +964,7 @@ export function NutritionTab() {
               return (
                 <article
                   key={rec.food.id}
-                  className="card-muted snap-start shrink-0 w-[236px] sm:w-auto flex flex-col justify-between gap-2.5 p-3.5 hover:border-orange-500/45 transition-colors"
+                  className="card-muted card-interactive snap-start shrink-0 w-[236px] sm:w-auto flex flex-col justify-between gap-2.5 p-3.5 hover:border-orange-500/45"
                 >
                   <div className="flex items-start gap-2.5">
                     <div
@@ -1493,7 +1493,10 @@ export function NutritionTab() {
                         </h3>
                         <div className="flex flex-wrap items-center gap-1">
                           {primaryEntry && (
-                            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            <span
+                              key={totalQty}
+                              className="animate-pop rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums"
+                            >
                               Đã chọn • {totalQty}x
                             </span>
                           )}

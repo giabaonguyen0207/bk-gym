@@ -153,7 +153,7 @@ function MacroProgressBar({
           aria-valuemin={0}
           aria-valuemax={target}
           aria-valuenow={current}
-          className={`h-full rounded-full transition-all duration-300 ${barClassName}`}
+          className={`progress-shimmer h-full rounded-full transition-all duration-500 ease-out ${barClassName}`}
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -206,7 +206,7 @@ function CalorieRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          className={`transition-all duration-300 ${strokeClass}`}
+          className={`transition-all duration-700 ease-out ${strokeClass}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -320,11 +320,11 @@ export function TodayTab({
   return (
     <div className="space-y-5">
       {/* Photographic Athletic Hero Banner & Bento KPI Strip */}
-      <section className="card-hero">
+      <section className="card-hero animate-enter">
         <img
           src={heroImageSrc}
           alt={resolvedWorkout ? 'Không gian tập gym hiện đại' : 'Khung tạ nghỉ hồi phục'}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+          className="hero-kenburns absolute inset-0 h-full w-full object-cover object-center opacity-85"
         />
         <div
           className={`absolute inset-0 ${
@@ -452,7 +452,7 @@ export function TodayTab({
               </p>
               <p className="font-display mt-1 flex items-center gap-1 whitespace-nowrap text-xl font-extrabold leading-none text-orange-400 sm:gap-1.5 sm:text-3xl">
                 <Flame
-                  className="h-4 w-4 shrink-0 sm:h-5 sm:w-5"
+                  className="animate-flame h-4 w-4 shrink-0 sm:h-5 sm:w-5"
                   aria-hidden={true}
                 />
                 <span>{streaks.weeklyStreak} tuần</span>
@@ -473,8 +473,9 @@ export function TodayTab({
       {/* Focused End-of-Day Review View */}
       {viewMode === 'review' ? (
         <section
+          key="review"
           data-testid="end-of-day-review"
-          className="card-surface p-5 sm:p-6 space-y-5"
+          className="card-surface animate-enter p-5 sm:p-6 space-y-5"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
             <div className="space-y-1">
@@ -685,19 +686,28 @@ export function TodayTab({
                 ? `Đã ghi giờ ngủ dự kiến tối nay: ${habits.bedtimeLogged}`
                 : `Gợi ý tối nay: thư giãn ${sleepSchedule.windDownTime} • lên giường ${sleepSchedule.idealBedtime}`}
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                actions.setDayReviewDone(todayStr, !habits.dayReviewDone)
-              }
-              className={`min-h-[46px] rounded-xl px-5 py-2.5 text-sm ${
-                habits.dayReviewDone ? 'btn-success' : 'btn-energy'
-              }`}
-            >
-              {habits.dayReviewDone
-                ? 'Đã chốt đánh giá hôm nay ✓'
-                : 'Xác nhận hoàn tất đánh giá hôm nay'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigateTab('progress')}
+                className="min-h-[46px] cursor-pointer rounded-xl border border-[#1488DB]/40 bg-[#1488DB]/10 px-4 py-2 text-xs font-bold text-[#030391] dark:text-[#38BDF8] hover:bg-[#1488DB]/20 transition-colors"
+              >
+                Xem đánh giá tuần
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  actions.setDayReviewDone(todayStr, !habits.dayReviewDone)
+                }
+                className={`min-h-[46px] rounded-xl px-5 py-2.5 text-sm ${
+                  habits.dayReviewDone ? 'btn-success' : 'btn-energy'
+                }`}
+              >
+                {habits.dayReviewDone
+                  ? 'Đã chốt đánh giá hôm nay ✓'
+                  : 'Xác nhận hoàn tất đánh giá hôm nay'}
+              </button>
+            </div>
           </div>
         </section>
       ) : (
@@ -749,7 +759,7 @@ export function TodayTab({
 
       {/* Today's Workout or Rest Day Card */}
       <section
-        className={`card-surface border-l-4 p-5 sm:p-6 ${
+        className={`card-surface animate-enter stagger-1 border-l-4 p-5 sm:p-6 ${
           resolvedWorkout && workoutTemplate
             ? completedToday
               ? 'border-l-emerald-500'
@@ -830,7 +840,7 @@ export function TodayTab({
                 type="button"
                 onClick={() => onStartWorkout(resolvedWorkout.templateId)}
                 className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm ${
-                  completedToday ? 'btn-success' : 'btn-energy'
+                  completedToday ? 'btn-success' : 'btn-energy btn-energy-glow'
                 }`}
               >
                 <Play className="h-4 w-4 fill-current" aria-hidden={true} />
@@ -876,7 +886,7 @@ export function TodayTab({
       </section>
 
       {/* Nutrition Evaluation & Quick Catch-up */}
-      <section className="card-surface p-5 sm:p-6 space-y-5">
+      <section className="card-surface animate-enter stagger-2 p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -998,7 +1008,7 @@ export function TodayTab({
                         buildCatchUpEntry(rec.food, rec.recommendedMultiplier),
                       )
                     }
-                    className="card-muted group flex min-h-[64px] cursor-pointer items-center gap-3 p-3 text-left hover:border-orange-500/50 hover:bg-orange-500/5 transition-all duration-150"
+                    className="card-muted card-interactive group flex min-h-[64px] cursor-pointer items-center gap-3 p-3 text-left hover:border-orange-500/50 hover:bg-orange-500/5"
                   >
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${visual.boxClassName}`}
@@ -1041,7 +1051,7 @@ export function TodayTab({
       </section>
 
       {/* Water & Sleep Recovery Bento */}
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="animate-enter stagger-3 grid gap-4 md:grid-cols-2">
         {/* Water Card */}
         <div className="card-surface p-5 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -1054,8 +1064,9 @@ export function TodayTab({
               </h2>
             </div>
             <span
+              key={habits.waterMl}
               data-testid="water-display"
-              className="text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100"
+              className="animate-pop text-sm font-bold tabular-nums text-slate-900 dark:text-slate-100"
             >
               {habits.waterMl} / {waterTarget} ml
             </span>
@@ -1068,7 +1079,7 @@ export function TodayTab({
               aria-valuemin={0}
               aria-valuemax={waterTarget}
               aria-valuenow={habits.waterMl}
-              className={`h-full rounded-full transition-all duration-300 ${
+              className={`progress-shimmer h-full rounded-full transition-all duration-500 ease-out ${
                 habits.waterMl >= waterTarget
                   ? 'bg-emerald-500'
                   : 'bg-sky-500'
@@ -1270,7 +1281,7 @@ export function TodayTab({
       {/* End-of-Day Review Summary Card */}
       <section
         data-testid="end-of-day-summary-card"
-        className="card-surface p-5 sm:p-6 space-y-4"
+        className="card-surface animate-enter stagger-4 p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1310,7 +1321,14 @@ export function TodayTab({
           })}
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateTab('progress')}
+            className="min-h-[44px] cursor-pointer rounded-xl border border-[#1488DB]/40 bg-[#1488DB]/10 px-4 py-2 text-xs font-bold text-[#030391] dark:text-[#38BDF8] hover:bg-[#1488DB]/20 transition-colors"
+          >
+            Xem đánh giá tuần
+          </button>
           <button
             type="button"
             onClick={() => setViewMode('review')}

@@ -496,6 +496,74 @@ describe('ProgressTab', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Cân nặng \(kg\)/i)).toHaveValue(55);
   });
+
+  it('renders WeeklyReviewCard with evidence-based insights and switches weeks cleanly', async () => {
+    const user = userEvent.setup();
+    const seeded = createInitialState('2026-12-21');
+    seeded.workoutHistory = [
+      {
+        id: 'wk-1',
+        date: '2026-12-21',
+        templateId: 'fb_a',
+        title: 'Full Body A',
+        durationMinutes: 50,
+        totalVolumeKg: 2400,
+        exercises: [],
+        completedAt: '2026-12-21T18:00:00.000Z',
+      },
+    ];
+    seeded.nutritionLogsByDate['2026-12-21'] = [
+      {
+        id: 'nt-1',
+        foodId: null,
+        name: 'Bữa ăn tuần',
+        servingLabel: '1 ngày',
+        slot: 'lunch',
+        context: 'outside',
+        multiplier: 1,
+        calories: 1850,
+        proteinG: 58,
+        carbsG: 260,
+        fatG: 55,
+        loggedAt: '2026-12-21T12:00:00.000Z',
+      },
+    ];
+    seeded.dailyHabitsByDate['2026-12-21'] = {
+      waterMl: 1500,
+      sleepHours: 5.5,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+
+    renderProgressTab();
+
+    const section = screen.getByTestId('weekly-review-section');
+    expect(within(section).getByTestId('weekly-review-range')).toHaveTextContent(
+      '21/12 – 27/12',
+    );
+    expect(within(section).getByTestId('weekly-weaknesses')).toHaveTextContent(
+      /58\/105g/i,
+    );
+    expect(within(section).getByTestId('weekly-advice')).toHaveTextContent(
+      /5\.5 giờ/i,
+    );
+
+    const nextBtn = within(section).getByRole('button', { name: 'Tuần sau' });
+    expect(nextBtn).toBeDisabled();
+
+    await user.click(within(section).getByRole('button', { name: 'Tuần trước' }));
+    expect(within(section).getByTestId('weekly-review-range')).toHaveTextContent(
+      '14/12 – 20/12',
+    );
+    expect(nextBtn).not.toBeDisabled();
+    expect(
+      within(section).getByText(/Chưa có dữ liệu tuần này/i),
+    ).toBeInTheDocument();
+
+    await user.click(within(section).getByRole('button', { name: 'Tuần này' }));
+    expect(within(section).getByTestId('weekly-review-range')).toHaveTextContent(
+      '21/12 – 27/12',
+    );
+  });
 });
 
 describe('App full integration', () => {
@@ -639,5 +707,15 @@ describe('App full integration', () => {
     await user.click(backToDarkButtons[0]);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(readStoredState().uiPreferences.theme).toBe('dark');
+  });
+
+  it('navigates from TodayTab Xem đánh giá tuần button straight to weekly review on ProgressTab', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Xem đánh giá tuần/i }),
+    );
+    expect(screen.getByTestId('weekly-review-section')).toBeInTheDocument();
   });
 });

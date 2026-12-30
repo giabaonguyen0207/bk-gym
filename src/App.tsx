@@ -173,13 +173,15 @@ function AppShell() {
       )}
 
       {activeTab === 'today' && (
-        <TodayTab
-          onStartWorkout={handleStartWorkout}
-          onNavigateTab={setActiveTab}
-        />
+        <div key="today" className="animate-enter">
+          <TodayTab
+            onStartWorkout={handleStartWorkout}
+            onNavigateTab={setActiveTab}
+          />
+        </div>
       )}
       {(activeTab === 'schedule' || activeWorkoutId !== null) && (
-        <div className={activeTab === 'schedule' ? undefined : 'hidden'}>
+        <div className={activeTab === 'schedule' ? 'animate-enter' : 'hidden'}>
           <ScheduleTab
             activeWorkoutId={activeWorkoutId}
             onStartWorkout={handleStartWorkout}
@@ -188,8 +190,16 @@ function AppShell() {
           />
         </div>
       )}
-      {activeTab === 'nutrition' && <NutritionTab />}
-      {activeTab === 'progress' && <ProgressTab />}
+      {activeTab === 'nutrition' && (
+        <div key="nutrition" className="animate-enter">
+          <NutritionTab />
+        </div>
+      )}
+      {activeTab === 'progress' && (
+        <div key="progress" className="animate-enter">
+          <ProgressTab />
+        </div>
+      )}
     </Layout>
   );
 }
