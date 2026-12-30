@@ -1,5 +1,5 @@
 import { AlertTriangle, RotateCcw, X } from 'lucide-react';
-import { Component, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Layout, type TabId } from './components/Layout';
 import { NutritionTab } from './components/NutritionTab';
 import { ProgressTab } from './components/ProgressTab';
@@ -102,10 +102,14 @@ export class AppErrorBoundary extends Component<
 }
 
 function AppShell() {
-  const { state, todayStr, recoveredFromError } = useAppState();
+  const { state, todayStr, recoveredFromError, actions } = useAppState();
   const [activeTab, setActiveTab] = useState<TabId>('today');
   const [activeWorkoutId, setActiveWorkoutId] = useState<string | null>(null);
   const [dismissedRecoveryBanner, setDismissedRecoveryBanner] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+  }, [activeTab]);
 
   const reminderControl = useBrowserReminders(
     state.schedule,
@@ -122,6 +126,10 @@ function AppShell() {
     setActiveWorkoutId(null);
   };
 
+  const handleToggleTheme = () => {
+    actions.setTheme(state.uiPreferences.theme === 'dark' ? 'light' : 'dark');
+  };
+
   const hideMobileNav = activeTab === 'schedule' && activeWorkoutId !== null;
 
   return (
@@ -129,6 +137,8 @@ function AppShell() {
       activeTab={activeTab}
       onChangeTab={setActiveTab}
       hideMobileNav={hideMobileNav}
+      theme={state.uiPreferences.theme}
+      onToggleTheme={handleToggleTheme}
     >
       {recoveredFromError && !dismissedRecoveryBanner && (
         <div

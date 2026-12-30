@@ -42,10 +42,11 @@
 
 | Role | Dark Mode | Light Mode | CSS Variable |
 |------|-----------|------------|--------------|
-| Canvas Background | `#090E1A` | `#F4F6FA` | `--color-bg` |
-| Card Surface | `#111827` | `#FFFFFF` | `--color-card` |
-| Card Muted Surface | `#172033` | `#F1F5F9` | `--color-muted` |
+| Canvas Background | `#070B14` | `#F4F7FB` | `--color-bg` |
+| Card Surface | `#0F172A` | `#FFFFFF` | `--color-card` |
+| Card Muted Surface | `#151F33` | `#F1F5F9` | `--color-muted` |
 | Subtle Border | `#1E293B` | `#E2E8F0` | `--color-border` |
+| HCMUT Blue Accent | `#1488DB` | `#1488DB` | `--color-bk-blue` (`Deep: #030391`) |
 | Primary Energy Accent | `#F97316` | `#F97316` | `--color-primary` (`On Primary: #0F172A`, 7.9:1 AAA) |
 | Success / Protein | `#22C55E` | `#16A34A` | `--color-accent` (`On Accent: #0F172A`) |
 | Carbs / Hydration | `#0EA5E9` | `#0284C7` | `--color-carbs` |

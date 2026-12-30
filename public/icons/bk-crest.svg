@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bkShieldGrad" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#030391" />
+      <stop offset="55%" stop-color="#1488DB" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="bkAccentBar" x1="12" y1="24" x2="52" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <!-- Faceted hexagonal engineering shield -->
+  <path d="M32 3L57 17.5V46.5L32 61L7 46.5V17.5L32 3Z" fill="url(#bkShieldGrad)" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="1.5" />
+  <!-- Inner isometric engineering cube geometry -->
+  <path d="M32 10L50 20.5V43.5L32 54L14 43.5V20.5L32 10Z" fill="#06122B" fill-opacity="0.42" stroke="#E0F2FE" stroke-opacity="0.32" stroke-width="1.2" />
+  <path d="M32 10V23M32 41V54M14 20.5L24 26M50 20.5L40 26M14 43.5L24 38M50 43.5L40 38" stroke="#7DD3FC" stroke-opacity="0.28" stroke-width="1.1" stroke-linecap="round" />
+  <!-- Top precision chevron -->
+  <path d="M26 17.5L32 14L38 17.5" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Integrated barbell with hexagonal plates -->
+  <path d="M16 25.5L20 23.2L24 25.5V38.5L20 40.8L16 38.5V25.5Z" fill="#F8FAFC" />
+  <path d="M40 25.5L44 23.2L48 25.5V38.5L44 40.8L40 38.5V25.5Z" fill="#F8FAFC" />
+  <rect x="11.5" y="27.5" width="4" height="9" rx="1.2" fill="url(#bkAccentBar)" />
+  <rect x="48.5" y="27.5" width="4" height="9" rx="1.2" fill="url(#bkAccentBar)" />
+  <rect x="22" y="29.5" width="20" height="5" rx="2.2" fill="url(#bkAccentBar)" />
+  <circle cx="32" cy="32" r="2.2" fill="#06122B" />
+  <!-- Bottom kinetic chevron -->
+  <path d="M26 46.5L32 50L38 46.5" stroke="#FB923C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

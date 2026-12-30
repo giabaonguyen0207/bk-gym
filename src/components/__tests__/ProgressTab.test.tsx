@@ -617,4 +617,27 @@ describe('App full integration', () => {
 
     consoleErrorSpy.mockRestore();
   });
+
+  it('toggles Light/Dark theme from the global Layout header/sidebar with 1 tap without leaving Hôm nay', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    const toggleButtons = screen.getAllByRole('button', {
+      name: /Chuyển sang giao diện Sáng/i,
+    });
+    expect(toggleButtons.length).toBeGreaterThanOrEqual(1);
+
+    await user.click(toggleButtons[0]);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(readStoredState().uiPreferences.theme).toBe('light');
+
+    const backToDarkButtons = screen.getAllByRole('button', {
+      name: /Chuyển sang giao diện Tối/i,
+    });
+    await user.click(backToDarkButtons[0]);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(readStoredState().uiPreferences.theme).toBe('dark');
+  });
 });

@@ -459,4 +459,59 @@ describe('NutritionTab & HomeMealBuilder', () => {
       within(library).getByRole('button', { name: '+ Thêm vào hôm nay' }),
     ).toBeInTheDocument();
   });
+
+  it('shows smart snack/smoothie boosters when under target, logs them in 1 tap, and hides shelf once on target', async () => {
+    const user = userEvent.setup();
+    renderNutritionTab();
+
+    const shelf = screen.getByTestId('nutrition-smart-boosters');
+    expect(within(shelf).getByText(/Gợi ý bù phần thiếu/i)).toBeInTheDocument();
+    expect(within(shelf).getByText(/Sinh tố chuối Whey/i)).toBeInTheDocument();
+
+    // Toggle to include main outside meals too
+    await user.click(
+      within(shelf).getByRole('button', { name: 'Cả món chính' }),
+    );
+    await user.click(
+      within(shelf).getByRole('button', { name: 'Món phụ & Sinh tố' }),
+    );
+
+    // 1-tap log Sinh tố chuối Whey (330 kcal, 29g protein)
+    await user.click(
+      within(shelf).getByRole('button', {
+        name: 'Bù nhanh Sinh tố chuối Whey',
+      }),
+    );
+
+    expect(screen.getByTestId('sticky-calories')).toHaveTextContent(/^330\s*\//);
+    expect(screen.getByTestId('sticky-protein')).toHaveTextContent(/^29\s*\//);
+    expect(screen.getByTestId('grouped-meal-log')).toHaveTextContent(
+      'Sinh tố chuối Whey',
+    );
+
+    // Seed on-target day -> booster shelf disappears
+    cleanup();
+    const onTargetState = createInitialState('2026-12-21');
+    onTargetState.nutritionLogsByDate['2026-12-21'] = [
+      {
+        id: 'full-day',
+        foodId: null,
+        name: 'Đủ ngày',
+        servingLabel: '1 ngày',
+        slot: 'lunch',
+        context: 'outside',
+        multiplier: 1,
+        calories: 2480,
+        proteinG: 105,
+        carbsG: 360,
+        fatG: 69,
+        loggedAt: '2026-12-21T12:00:00.000Z',
+      },
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(onTargetState));
+    renderNutritionTab();
+    expect(
+      screen.queryByTestId('nutrition-smart-boosters'),
+    ).not.toBeInTheDocument();
+  });
 });

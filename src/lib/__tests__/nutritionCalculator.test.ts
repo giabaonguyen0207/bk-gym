@@ -24,6 +24,7 @@ import {
   evaluateDailyNutrition,
   rankOutsideMealTemplates,
   recommendCatchUpFoods,
+  recommendSmartBoosters,
   summarizeDailyNutrition,
 } from '../nutritionCalculator';
 
@@ -269,6 +270,61 @@ describe('nutritionCalculator', () => {
     expect(underRecs).toHaveLength(5);
     expect(underRecs.every((f) => f.context !== 'home')).toBe(true);
     expect(underRecs[0].role).toBe('protein');
+  });
+
+  it('recommends smart convenient boosters (smoothies/protein snacks) tailored to exact gap', () => {
+    const targets = { calories: 2480, proteinG: 105, carbsG: 360, fatG: 69 };
+
+    const onTargetEval = evaluateDailyNutrition(targets, targets);
+    expect(recommendSmartBoosters(FOODS, onTargetEval)).toEqual([]);
+
+    const overEval = evaluateDailyNutrition(
+      { calories: 3000, proteinG: 120, carbsG: 420, fatG: 80 },
+      targets,
+    );
+    expect(recommendSmartBoosters(FOODS, overEval)).toEqual([]);
+
+    // Low protein with calories met -> lean convenient boosters only, highest density first
+    const lowProteinEval = evaluateDailyNutrition(
+      { calories: 2550, proteinG: 60, carbsG: 380, fatG: 70 },
+      targets,
+    );
+    const leanBoosters = recommendSmartBoosters(FOODS, lowProteinEval, {
+      limit: 4,
+    });
+    expect(leanBoosters).toHaveLength(4);
+    expect(leanBoosters.every((b) => b.food.context === 'convenient')).toBe(
+      true,
+    );
+    expect(leanBoosters[0].reasonTag).toBe('Bù đạm ít calo');
+    expect(
+      leanBoosters[0].food.proteinG / leanBoosters[0].food.calories,
+    ).toBeGreaterThanOrEqual(
+      leanBoosters[1].food.proteinG / leanBoosters[1].food.calories,
+    );
+
+    // Large calorie + protein gap -> includes smoothie / protein booster with valid multiplier
+    const bigGapEval = evaluateDailyNutrition(
+      { calories: 1500, proteinG: 50, carbsG: 200, fatG: 40 },
+      targets,
+    );
+    const balancedBoosters = recommendSmartBoosters(FOODS, bigGapEval, {
+      limit: 5,
+    });
+    expect(balancedBoosters).toHaveLength(5);
+    expect(
+      balancedBoosters.some((b) => b.food.name.includes('Sinh tố')),
+    ).toBe(true);
+    expect(
+      balancedBoosters.every((b) => b.food.context === 'convenient'),
+    ).toBe(true);
+
+    // With includeOutsideMeals: true, outside meals can appear too
+    const withOutside = recommendSmartBoosters(FOODS, bigGapEval, {
+      limit: 8,
+      includeOutsideMeals: true,
+    });
+    expect(withOutside.some((b) => b.food.context === 'outside')).toBe(true);
   });
 
   it('ranks outside meal templates by protein when deficit.proteinG > 0', () => {

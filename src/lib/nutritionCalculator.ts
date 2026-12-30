@@ -240,6 +240,119 @@ export function recommendCatchUpFoods(
     .slice(0, limit);
 }
 
+export type BoosterRecommendation = {
+  food: FoodItem;
+  reasonTag: string;
+  recommendedMultiplier: 0.5 | 1 | 1.5;
+  boostCalories: number;
+  boostProteinG: number;
+};
+
+/**
+ * Recommends flexible snacks, smoothies, and convenient protein boosters to close daily gaps.
+ * Returns [] when on_target or over.
+ */
+export function recommendSmartBoosters(
+  foods: FoodItem[],
+  evaluation: NutritionEvaluation,
+  options: { limit?: number; includeOutsideMeals?: boolean } = {},
+): BoosterRecommendation[] {
+  const limit = options.limit ?? 5;
+  if (
+    evaluation.status === 'on_target' ||
+    evaluation.status === 'over' ||
+    limit <= 0
+  ) {
+    return [];
+  }
+
+  const allowOutside = Boolean(options.includeOutsideMeals);
+  const candidates = foods.filter((food) => {
+    if (food.calories <= 0) return false;
+    if (food.context === 'home') return false;
+    if (!allowOutside && food.context !== 'convenient') return false;
+    return true;
+  });
+
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const isLeanProteinFocus =
+    evaluation.status === 'low_protein_high_cal' ||
+    (evaluation.deficit.proteinG > 0 && evaluation.deficit.calories <= 260);
+  const isBalancedGap =
+    evaluation.deficit.calories >= 300 && evaluation.deficit.proteinG >= 15;
+
+  const sorted = [...candidates].sort((a, b) => {
+    if (isLeanProteinFocus) {
+      const densityDiff = b.proteinG / b.calories - a.proteinG / a.calories;
+      if (densityDiff !== 0) return densityDiff;
+      return b.proteinG - a.proteinG;
+    }
+
+    if (isBalancedGap) {
+      const score = (item: FoodItem) => {
+        const proteinCov = Math.min(
+          1,
+          item.proteinG / Math.max(1, evaluation.deficit.proteinG),
+        );
+        const calCov = Math.min(
+          1,
+          item.calories / Math.max(1, evaluation.deficit.calories),
+        );
+        const snackBonus = item.name.toLowerCase().includes('sinh tố')
+          ? 0.08
+          : 0;
+        return proteinCov * 0.6 + calCov * 0.4 + snackBonus;
+      };
+      const diff = score(b) - score(a);
+      if (Math.abs(diff) > 0.001) return diff;
+      return b.proteinG - a.proteinG;
+    }
+
+    return (
+      Math.abs(a.calories - evaluation.deficit.calories) -
+      Math.abs(b.calories - evaluation.deficit.calories)
+    );
+  });
+
+  return sorted.slice(0, limit).map((food) => {
+    const lowerName = food.name.toLowerCase();
+    let reasonTag: string;
+    if (isLeanProteinFocus) {
+      reasonTag = 'Bù đạm ít calo';
+    } else if (isBalancedGap) {
+      if (lowerName.includes('sinh tố')) {
+        reasonTag = 'Sinh tố bù nhanh';
+      } else if (food.role === 'protein') {
+        reasonTag = 'Giàu đạm tăng cơ';
+      } else {
+        reasonTag = 'Bù calo + đạm';
+      }
+    } else {
+      reasonTag = lowerName.includes('sinh tố')
+        ? 'Sinh tố nạp calo'
+        : 'Bù năng lượng sạch';
+    }
+
+    const recommendedMultiplier: 0.5 | 1 | 1.5 =
+      evaluation.deficit.calories > food.calories * 1.4 &&
+      evaluation.deficit.proteinG > food.proteinG * 1.4 &&
+      food.calories <= 220
+        ? 1.5
+        : 1;
+
+    return {
+      food,
+      reasonTag,
+      recommendedMultiplier,
+      boostCalories: Math.round(food.calories * recommendedMultiplier),
+      boostProteinG: Math.round(food.proteinG * recommendedMultiplier),
+    };
+  });
+}
+
 /** Ranks non-home meal templates for a slot based on current nutrition evaluation. */
 export function rankOutsideMealTemplates(
   templates: MealTemplate[],

@@ -24,6 +24,7 @@ import {
 import { addDays, diffWeeks, getIsoWeekMonday } from '../lib/dateUtils';
 import { resolveWorkoutForDate } from '../lib/scheduleEngine';
 import type { SessionsPerWeek, Weekday } from '../types/domain';
+import { BkCrestIcon } from './BkCrestIcon';
 import { WorkoutRunner } from './WorkoutRunner';
 
 const WEEKDAY_OPTIONS: ReadonlyArray<{ value: Weekday; label: string }> = [
@@ -214,27 +215,35 @@ export function ScheduleTab({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <header className="card-surface relative overflow-hidden p-5 sm:p-6">
-        <div
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-sky-500"
-          aria-hidden={true}
+      {/* Photographic Header */}
+      <header className="card-hero">
+        <img
+          src="./images/hero-workout.jpg"
+          alt="Tạ đòn tại phòng gym"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-80"
         />
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="hero-scrim absolute inset-0" aria-hidden={true} />
+        <div className="relative flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6">
           <div>
-            <h1 className="font-display text-3xl font-extrabold uppercase leading-none tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="glass-pill border-[#38BDF8]/40 bg-[#1488DB]/25 text-sky-100">
+                <BkCrestIcon className="h-3.5 w-3.5" />
+                Giai đoạn {phaseDef.number}
+              </span>
+              <span className="glass-pill">
+                <Calendar className="h-3.5 w-3.5" aria-hidden={true} />
+                {schedule.examWeekMode
+                  ? 'Tuần thi: 2 buổi/tuần'
+                  : `${schedule.sessionsPerWeek} buổi/tuần`}
+              </span>
+            </div>
+            <h1 className="font-display mt-2.5 text-3xl font-extrabold uppercase leading-none tracking-tight text-white sm:text-4xl">
               Lịch &amp; Tập
             </h1>
-            <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
-              Giai đoạn {phaseDef.number}: {phaseDef.title} • {phaseDef.repRestNote}
+            <p className="mt-1 text-xs sm:text-sm font-medium text-slate-200/90">
+              {phaseDef.title} • {phaseDef.repRestNote}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/35 bg-orange-500/15 px-3.5 py-1.5 text-xs font-bold text-orange-700 dark:text-orange-300">
-            <Calendar className="h-3.5 w-3.5" aria-hidden={true} />
-            {schedule.examWeekMode
-              ? 'Tuần thi: 2 buổi/tuần'
-              : `${schedule.sessionsPerWeek} buổi/tuần`}
-          </span>
         </div>
       </header>
 

@@ -29,9 +29,10 @@ import {
 import { getCurrentWeekNumber } from '../lib/dateUtils';
 import {
   evaluateDailyNutrition,
-  recommendCatchUpFoods,
+  recommendSmartBoosters,
   summarizeDailyNutrition,
 } from '../lib/nutritionCalculator';
+import { getFoodVisual } from '../lib/foodVisuals';
 import {
   computeStreaks,
   getPhaseAdvancePrompt,
@@ -39,6 +40,7 @@ import {
   shouldSuggestDeload,
 } from '../lib/scheduleEngine';
 import type { FoodItem, NutritionLogEntry, NutritionStatus } from '../types/domain';
+import { BkCrestIcon } from './BkCrestIcon';
 import type { TabId } from './Layout';
 
 const STATUS_BADGE_CLASSES: Record<NutritionStatus, string> = {
@@ -75,9 +77,9 @@ const PILLAR_STATUS_BADGE: Record<
 const WAKE_TIME_PRESETS = ['06:00', '06:30', '07:00'] as const;
 
 const RECOVERY_CHECKLIST = [
-  'Ngủ đủ 7–8 tiếng để cơ bắp tái tạo và phục hồi hệ thần kinh.',
-  'Ăn đủ lượng đạm mục tiêu (khoảng 1.9g/kg cân nặng) dù là ngày nghỉ.',
-  'Uống đủ nước và đi bộ nhẹ hoặc giãn cơ 10–15 phút cho đỡ mỏi.',
+  'Ngủ 7–8 tiếng để cơ hồi phục',
+  'Giữ đủ đạm ~1.9g/kg cân nặng',
+  'Uống đủ nước, giãn cơ 10–15 phút',
 ];
 
 function createQuickEntryId(): string {
@@ -87,7 +89,10 @@ function createQuickEntryId(): string {
   return `quick_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function buildCatchUpEntry(food: FoodItem): NutritionLogEntry {
+function buildCatchUpEntry(
+  food: FoodItem,
+  multiplier: number = 1,
+): NutritionLogEntry {
   return {
     id: createQuickEntryId(),
     foodId: food.id,
@@ -95,7 +100,7 @@ function buildCatchUpEntry(food: FoodItem): NutritionLogEntry {
     servingLabel: food.servingLabel,
     slot: 'snack',
     context: food.context,
-    multiplier: 1,
+    multiplier,
     calories: food.calories,
     proteinG: food.proteinG,
     carbsG: food.carbsG,
@@ -267,10 +272,10 @@ export function TodayTab({
   const todayEntries = nutritionLogsByDate[todayStr] ?? [];
   const totals = summarizeDailyNutrition(todayEntries);
   const evaluation = evaluateDailyNutrition(totals, macroTargets);
-  const catchUpFoods = recommendCatchUpFoods(
+  const smartBoosters = recommendSmartBoosters(
     [...FOODS, ...state.customFoods],
     evaluation,
-    3,
+    { limit: 3 },
   );
 
   const habits = dailyHabitsByDate[todayStr] ?? { waterMl: 0, sleepHours: null };
@@ -308,139 +313,159 @@ export function TodayTab({
           ? 'text-orange-600 dark:text-orange-400'
           : 'text-rose-600 dark:text-rose-400';
 
+  const heroImageSrc = resolvedWorkout
+    ? './images/hero-workout.jpg'
+    : './images/progress-banner.jpg';
+
   return (
     <div className="space-y-5">
-      {/* Athletic Hero Header & Bento KPI Strip */}
-      <section className="card-surface relative overflow-hidden p-5 sm:p-6">
+      {/* Photographic Athletic Hero Banner & Bento KPI Strip */}
+      <section className="card-hero">
+        <img
+          src={heroImageSrc}
+          alt={resolvedWorkout ? 'Không gian tập gym hiện đại' : 'Khung tạ nghỉ hồi phục'}
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+        />
         <div
-          className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-emerald-500"
+          className={`absolute inset-0 ${
+            resolvedWorkout
+              ? 'hero-scrim'
+              : 'bg-gradient-to-br from-slate-950/95 via-[#030391]/70 to-slate-950/80'
+          }`}
           aria-hidden={true}
         />
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full border border-orange-500/35 bg-orange-500/15 px-3 py-1 text-xs font-bold text-orange-700 dark:text-orange-400">
-                Giai đoạn {schedule.currentPhase}
-              </span>
-              <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Tuần {clampedWeek}/52
-              </span>
-              {schedule.examWeekMode && (
-                <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  Chế độ Tuần thi
+        <div className="relative p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="glass-pill border-orange-400/40 bg-orange-500/20 text-orange-200">
+                  Giai đoạn {schedule.currentPhase}
                 </span>
-              )}
-              {isDeloadSuggested && (
-                <span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  Tuần gợi ý Deload
+                <span className="glass-pill">Tuần {clampedWeek}/52</span>
+                <span className="glass-pill border-[#38BDF8]/40 bg-[#1488DB]/25 text-sky-100">
+                  <BkCrestIcon className="h-3.5 w-3.5" />
+                  BK TP.HCM
                 </span>
-              )}
+                {schedule.examWeekMode && (
+                  <span className="glass-pill border-amber-400/45 bg-amber-500/25 text-amber-100">
+                    Tuần thi
+                  </span>
+                )}
+                {isDeloadSuggested && (
+                  <span className="glass-pill border-amber-400/45 bg-amber-500/25 text-amber-100">
+                    Deload
+                  </span>
+                )}
+              </div>
+              <h1 className="font-display mt-3 text-4xl font-extrabold uppercase leading-none tracking-tight text-white sm:text-5xl">
+                Hôm nay
+              </h1>
+              <p className="mt-1.5 text-xs sm:text-sm font-medium text-slate-200/90">
+                {phaseDef.title} • {phaseDef.repRestNote}
+              </p>
             </div>
-            <h1 className="font-display mt-3 text-3xl font-extrabold uppercase leading-none tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-              Hôm nay
-            </h1>
-            <p className="mt-1.5 text-sm font-medium text-slate-600 dark:text-slate-400">
-              {phaseDef.title} • {phaseDef.repRestNote}
-            </p>
-          </div>
 
-          <div
-            role="group"
-            aria-label="Chế độ xem trong ngày"
-            className="flex w-full gap-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-[#0D1424] p-1 sm:w-auto sm:min-w-[316px]"
-          >
-            <button
-              type="button"
-              aria-pressed={viewMode === 'overview'}
-              onClick={() => setViewMode('overview')}
-              className={`min-h-[44px] shrink-0 whitespace-nowrap cursor-pointer rounded-lg px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
-                viewMode === 'overview'
-                  ? 'bg-orange-500 text-slate-950 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
+            <div
+              role="group"
+              aria-label="Chế độ xem trong ngày"
+              className="flex w-full gap-1.5 rounded-xl border border-white/15 bg-slate-950/65 backdrop-blur-md p-1 sm:w-auto sm:min-w-[316px]"
             >
-              Tổng quan
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'review'}
-              onClick={() => setViewMode('review')}
-              className={`inline-flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
-                viewMode === 'review'
-                  ? 'bg-orange-500 text-slate-950 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {habits.dayReviewDone ? (
-                <CheckCircle2
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    viewMode === 'review'
-                      ? 'text-slate-950'
-                      : 'text-emerald-500'
-                  }`}
-                  aria-hidden={true}
-                />
-              ) : (
-                <ClipboardCheck
-                  className="h-3.5 w-3.5 shrink-0"
-                  aria-hidden={true}
-                />
-              )}
-              <span className="truncate whitespace-nowrap">
-                Đánh giá cuối ngày
-              </span>
-              <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                  viewMode === 'review'
-                    ? 'bg-slate-950/15 text-slate-950'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+              <button
+                type="button"
+                aria-pressed={viewMode === 'overview'}
+                onClick={() => setViewMode('overview')}
+                className={`min-h-[44px] shrink-0 whitespace-nowrap cursor-pointer rounded-lg px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
+                  viewMode === 'overview'
+                    ? 'bg-orange-500 text-slate-950 shadow-sm'
+                    : 'text-slate-200 hover:text-white'
                 }`}
               >
-                {endOfDay.score}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3.5">
-          <div className="card-muted p-3 sm:p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Buổi tuần này
-            </p>
-            <p className="font-display mt-1 text-2xl font-extrabold leading-none text-slate-900 dark:text-white sm:text-3xl">
-              {streaks.completedThisWeek}/{streaks.targetThisWeek}
-            </p>
-            <div className="mt-2 flex items-center gap-1" aria-hidden={true}>
-              {Array.from({ length: Math.max(1, streaks.targetThisWeek) }).map(
-                (_, idx) => (
-                  <span
-                    key={idx}
-                    className={`h-1.5 flex-1 rounded-full transition-colors ${
-                      idx < streaks.completedThisWeek
-                        ? 'bg-emerald-500'
-                        : 'bg-slate-200 dark:bg-slate-700'
+                Tổng quan
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'review'}
+                onClick={() => setViewMode('review')}
+                className={`inline-flex min-h-[44px] flex-1 min-w-0 cursor-pointer items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold transition-all duration-150 ${
+                  viewMode === 'review'
+                    ? 'bg-orange-500 text-slate-950 shadow-sm'
+                    : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                {habits.dayReviewDone ? (
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      viewMode === 'review'
+                        ? 'text-slate-950'
+                        : 'text-emerald-400'
                     }`}
+                    aria-hidden={true}
                   />
-                ),
-              )}
+                ) : (
+                  <ClipboardCheck
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden={true}
+                  />
+                )}
+                <span className="truncate whitespace-nowrap">
+                  Đánh giá cuối ngày
+                </span>
+                <span
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                    viewMode === 'review'
+                      ? 'bg-slate-950/20 text-slate-950'
+                      : 'bg-white/15 text-white'
+                  }`}
+                >
+                  {endOfDay.score}
+                </span>
+              </button>
             </div>
           </div>
-          <div className="card-muted border-orange-500/20 p-3 sm:p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Chuỗi tuần đạt
-            </p>
-            <p className="font-display mt-1 flex items-center gap-1 whitespace-nowrap text-xl font-extrabold leading-none text-orange-600 dark:text-orange-400 sm:gap-1.5 sm:text-3xl">
-              <Flame className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" aria-hidden={true} />
-              <span>{streaks.weeklyStreak} tuần</span>
-            </p>
-          </div>
-          <div className="card-muted border-emerald-500/20 p-3 sm:p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Chuỗi check-in
-            </p>
-            <p className="font-display mt-1 whitespace-nowrap text-xl font-extrabold leading-none text-emerald-600 dark:text-emerald-400 sm:text-3xl">
-              {streaks.dailyCheckInStreak} ngày
-            </p>
+
+          <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3.5">
+            <div className="rounded-2xl border border-white/15 bg-slate-950/55 backdrop-blur-md p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-slate-300">
+                Buổi tuần
+              </p>
+              <p className="font-display mt-1 text-2xl font-extrabold leading-none text-white sm:text-3xl">
+                {streaks.completedThisWeek}/{streaks.targetThisWeek}
+              </p>
+              <div className="mt-2 flex items-center gap-1" aria-hidden={true}>
+                {Array.from({ length: Math.max(1, streaks.targetThisWeek) }).map(
+                  (_, idx) => (
+                    <span
+                      key={idx}
+                      className={`h-1.5 flex-1 rounded-full transition-colors ${
+                        idx < streaks.completedThisWeek
+                          ? 'bg-emerald-400'
+                          : 'bg-white/20'
+                      }`}
+                    />
+                  ),
+                )}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-orange-400/30 bg-slate-950/55 backdrop-blur-md p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-orange-200/90">
+                Chuỗi tuần
+              </p>
+              <p className="font-display mt-1 flex items-center gap-1 whitespace-nowrap text-xl font-extrabold leading-none text-orange-400 sm:gap-1.5 sm:text-3xl">
+                <Flame
+                  className="h-4 w-4 shrink-0 sm:h-5 sm:w-5"
+                  aria-hidden={true}
+                />
+                <span>{streaks.weeklyStreak} tuần</span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-400/30 bg-slate-950/55 backdrop-blur-md p-3 sm:p-4">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-emerald-200/90">
+                Check-in
+              </p>
+              <p className="font-display mt-1 whitespace-nowrap text-xl font-extrabold leading-none text-emerald-400 sm:text-3xl">
+                {streaks.dailyCheckInStreak} ngày
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -946,39 +971,59 @@ export function TodayTab({
           </div>
         )}
 
-        {catchUpFoods.length > 0 && (
+        {smartBoosters.length > 0 && (
           <div className="space-y-2.5 border-t border-slate-200/80 dark:border-slate-800/80 pt-4">
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-              Bù nhanh ngoài nhà / tiện lợi (1 chạm):
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Bù nhanh (1 chạm)
+              </p>
+              <span className="rounded-full bg-[#1488DB]/12 px-2 py-0.5 text-[10px] font-bold text-[#030391] dark:text-[#38BDF8]">
+                Sinh tố &amp; món phụ
+              </span>
+            </div>
             <div
               data-testid="quick-catchup-section"
               className="grid gap-2.5 sm:grid-cols-3"
             >
-              {catchUpFoods.map((food) => (
-                <button
-                  key={food.id}
-                  type="button"
-                  onClick={() =>
-                    actions.addNutritionEntry(todayStr, buildCatchUpEntry(food))
-                  }
-                  className="card-muted group flex min-h-[52px] cursor-pointer flex-col items-start justify-center px-3.5 py-2.5 text-left hover:border-orange-500/50 hover:bg-orange-500/5 transition-all duration-150"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+              {smartBoosters.map((rec) => {
+                const visual = getFoodVisual(rec.food);
+                const Icon = visual.Icon;
+                return (
+                  <button
+                    key={rec.food.id}
+                    type="button"
+                    onClick={() =>
+                      actions.addNutritionEntry(
+                        todayStr,
+                        buildCatchUpEntry(rec.food, rec.recommendedMultiplier),
+                      )
+                    }
+                    className="card-muted group flex min-h-[64px] cursor-pointer items-center gap-3 p-3 text-left hover:border-orange-500/50 hover:bg-orange-500/5 transition-all duration-150"
+                  >
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${visual.boxClassName}`}
+                      aria-hidden={true}
+                    >
+                      <Icon className="h-4.5 w-4.5" aria-hidden={true} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-slate-100">
+                        <span className="truncate">{rec.food.name}</span>
+                      </span>
+                      <span className="mt-0.5 block text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                        +{rec.boostCalories} kcal •{' '}
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                          +{rec.boostProteinG}g P
+                        </span>
+                      </span>
+                    </span>
                     <Plus
-                      className="h-3.5 w-3.5 shrink-0 text-orange-500 transition-transform duration-150 group-hover:scale-110"
+                      className="h-4 w-4 shrink-0 text-orange-500 transition-transform duration-150 group-hover:scale-110"
                       aria-hidden={true}
                     />
-                    <span>{food.name}</span>
-                  </span>
-                  <span className="mt-1 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
-                    {food.calories} kcal •{' '}
-                    <span className="text-emerald-700 dark:text-emerald-400">
-                      {food.proteinG}g đạm
-                    </span>
-                  </span>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

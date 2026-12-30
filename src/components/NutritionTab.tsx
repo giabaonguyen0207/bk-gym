@@ -19,9 +19,11 @@ import { addDays, parseLocalDate } from '../lib/dateUtils';
 import {
   evaluateDailyNutrition,
   rankOutsideMealTemplates,
+  recommendSmartBoosters,
   summarizeDailyNutrition,
   type NutritionEvaluation,
 } from '../lib/nutritionCalculator';
+import { getFoodVisual } from '../lib/foodVisuals';
 import type {
   DayFilterMode,
   FoodContext,
@@ -32,6 +34,7 @@ import type {
   NutritionLogEntry,
   NutritionStatus,
 } from '../types/domain';
+import { BkCrestIcon } from './BkCrestIcon';
 import { HomeMealBuilder } from './HomeMealBuilder';
 
 type SlotInputMode = 'outside' | 'home';
@@ -289,6 +292,7 @@ export function NutritionTab() {
     useState<MealSlotId>('snack');
   const [isSelectedTrayOpen, setIsSelectedTrayOpen] = useState(true);
   const [isStickyQuickListOpen, setIsStickyQuickListOpen] = useState(false);
+  const [includeOutsideBoosters, setIncludeOutsideBoosters] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const librarySectionRef = useRef<HTMLElement>(null);
 
@@ -506,12 +510,55 @@ export function NutritionTab() {
 
   const isToday = selectedDate === todayStr;
 
+  const smartBoosters = useMemo(
+    () =>
+      recommendSmartBoosters(allFoods, evaluation, {
+        limit: 5,
+        includeOutsideMeals: includeOutsideBoosters,
+      }),
+    [allFoods, evaluation, includeOutsideBoosters],
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Compact Photographic Nutrition Banner */}
+      <header className="card-hero">
+        <img
+          src="./images/nutrition-banner.jpg"
+          alt="Ức gà, trứng luộc, sinh tố chuối và sữa chua yến mạch"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-85"
+        />
+        <div className="hero-scrim absolute inset-0" aria-hidden={true} />
+        <div className="relative flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="glass-pill border-[#38BDF8]/40 bg-[#1488DB]/25 text-sky-100">
+                <BkCrestIcon className="h-3.5 w-3.5" />
+                Nạp cơ chuẩn
+              </span>
+              <span className="glass-pill tabular-nums">
+                {macroTargets.calories} kcal • {macroTargets.proteinG}g đạm
+              </span>
+            </div>
+            <h1 className="font-display mt-2 text-3xl font-extrabold uppercase leading-none tracking-tight text-white sm:text-4xl">
+              Ăn uống
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={handleJumpToSearch}
+            className="btn-energy inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs"
+          >
+            <Search className="h-4 w-4" aria-hidden={true} />
+            <span>Tìm món</span>
+          </button>
+        </div>
+      </header>
+
       {/* Sticky Top Nutrition Summary Header */}
       <section
         aria-label="Tổng dinh dưỡng trong ngày"
-        className="sticky top-0 z-20 bg-slate-50/95 dark:bg-[#090E1A]/95 backdrop-blur-xl py-1"
+        className="sticky top-14 md:top-0 z-20 bg-slate-50/95 dark:bg-[#070B14]/95 backdrop-blur-xl py-1"
       >
         <div className="card-surface relative overflow-hidden bg-white/95 dark:bg-[#111827]/95 backdrop-blur-xl p-3 sm:p-4 space-y-2 sm:space-y-3">
           <div
@@ -859,6 +906,125 @@ export function NutritionTab() {
         )}
       </section>
 
+      {/* Smart Snack/Booster Catch-Up Shelf */}
+      {smartBoosters.length > 0 && (
+        <section
+          data-testid="nutrition-smart-boosters"
+          className="card-surface border-orange-500/30 p-4 sm:p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                <Sparkles className="h-4.5 w-4.5" aria-hidden={true} />
+              </div>
+              <div>
+                <h2 className="font-display text-lg sm:text-xl font-extrabold uppercase leading-none tracking-wide text-slate-900 dark:text-white">
+                  Gợi ý bù phần thiếu
+                </h2>
+                <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                  {evaluation.deficit.calories > 0
+                    ? `Thiếu ${evaluation.deficit.calories} kcal • ${evaluation.deficit.proteinG}g đạm`
+                    : `Thiếu ${evaluation.deficit.proteinG}g đạm`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#0B1222] p-0.5">
+              <button
+                type="button"
+                aria-pressed={!includeOutsideBoosters}
+                onClick={() => setIncludeOutsideBoosters(false)}
+                className={`min-h-[36px] cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                  !includeOutsideBoosters
+                    ? 'bg-orange-500 text-slate-950 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Món phụ &amp; Sinh tố
+              </button>
+              <button
+                type="button"
+                aria-pressed={includeOutsideBoosters}
+                onClick={() => setIncludeOutsideBoosters(true)}
+                className={`min-h-[36px] cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                  includeOutsideBoosters
+                    ? 'bg-orange-500 text-slate-950 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Cả món chính
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {smartBoosters.map((rec) => {
+              const visual = getFoodVisual(rec.food);
+              const Icon = visual.Icon;
+              return (
+                <article
+                  key={rec.food.id}
+                  className="card-muted snap-start shrink-0 w-[236px] sm:w-auto flex flex-col justify-between gap-2.5 p-3.5 hover:border-orange-500/45 transition-colors"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${visual.boxClassName}`}
+                      aria-hidden={true}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden={true} />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${visual.pillClassName}`}
+                      >
+                        {rec.reasonTag}
+                      </span>
+                      <h3 className="text-xs font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
+                        {rec.food.name}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {rec.recommendedMultiplier}x • {rec.food.servingLabel}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-slate-800 pt-2">
+                    <span className="text-[11px] font-bold tabular-nums text-slate-800 dark:text-slate-200">
+                      <span className="text-orange-600 dark:text-orange-400">
+                        +{rec.boostCalories}
+                      </span>{' '}
+                      kcal •{' '}
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        +{rec.boostProteinG}g P
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Bù nhanh ${rec.food.name}`}
+                      onClick={() => {
+                        setIsSelectedTrayOpen(true);
+                        actions.addNutritionEntry(
+                          selectedDate,
+                          buildFoodLogEntry(
+                            rec.food,
+                            'snack',
+                            rec.recommendedMultiplier,
+                            true,
+                          ),
+                        );
+                      }}
+                      className="btn-success inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span>+ Bù ngay</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Day Style Filter */}
       <section className="card-surface p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1148,12 +1314,8 @@ export function NutritionTab() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-slate-900 dark:text-white">
-              Thư viện thực phẩm tăng cơ
+              Thư viện thực phẩm
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Tìm nhanh không dấu, lọc theo vai trò dinh dưỡng và chỉnh số lượng
-              trực tiếp ngay trên món
-            </p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1304,56 +1466,66 @@ export function NutritionTab() {
                   .reduce((sum, e) => sum + e.multiplier, 0)
                   .toFixed(1),
               );
+              const visual = getFoodVisual(food);
+              const VisualIcon = visual.Icon;
 
               return (
                 <div
                   key={food.id}
                   data-selected={primaryEntry ? 'true' : 'false'}
-                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors ${
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${
                     primaryEntry
                       ? 'border-emerald-500/60 bg-emerald-500/[0.06] dark:bg-emerald-500/10'
-                      : 'card-muted hover:border-orange-500/35'
+                      : 'card-muted hover:border-[#1488DB]/45 dark:hover:border-orange-500/40'
                   }`}
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        {food.name}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {primaryEntry && (
-                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                            Đã chọn • {totalQty}x
-                          </span>
-                        )}
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            food.role === 'protein'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                              : food.role === 'carbs'
-                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                                : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
-                          }`}
-                        >
-                          {food.role === 'protein'
-                            ? 'Đạm xây cơ'
-                            : food.role === 'carbs'
-                              ? 'Tinh bột'
-                              : 'Béo & Phục hồi'}
-                        </span>
-                        {food.isCustom && (
-                          <span className="rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
-                            Món của riêng tôi
-                          </span>
-                        )}
-                      </div>
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${visual.boxClassName}`}
+                      aria-hidden={true}
+                    >
+                      <VisualIcon className="h-5 w-5" aria-hidden={true} />
                     </div>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Khẩu phần: {food.servingLabel}
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {food.muscleNote}
-                    </p>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                          {food.name}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {primaryEntry && (
+                            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                              Đã chọn • {totalQty}x
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              food.role === 'protein'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : food.role === 'carbs'
+                                  ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                  : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                            }`}
+                          >
+                            {food.role === 'protein'
+                              ? 'Đạm xây cơ'
+                              : food.role === 'carbs'
+                                ? 'Tinh bột'
+                                : 'Béo & Phục hồi'}
+                          </span>
+                          {food.isCustom && (
+                            <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">
+                              Riêng tôi
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {food.servingLabel}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                        {food.muscleNote}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
